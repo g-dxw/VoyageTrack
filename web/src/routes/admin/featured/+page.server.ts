@@ -1,5 +1,5 @@
-import { homepageAdminHeaders, homepageCandidates, loadHomepageAdminConfig, requireHomepageEditor } from "$lib/server/homepage_admin";
-import type { FeaturedTrail } from "$lib/models/featured_trail";
+import { homepageAdminHeaders, homepageCandidates, loadHomepageAdminConfig, requireHomepageEditor } from "#lib/server/homepage_admin.ts";
+import type { FeaturedTrail } from "#lib/models/featured_trail.ts";
 import { error, isHttpError, isRedirect } from "@sveltejs/kit";
 import type { ListResult } from "pocketbase";
 import type { PageServerLoad } from "./$types";

@@ -3,7 +3,7 @@
 
     const bubble = createBubbler();
     import { _ } from "svelte-i18n";
-    import { translateValidationError } from "$lib/util/validation_i18n";
+    import { translateValidationError } from "#lib/util/validation_i18n.ts";
 
     interface Props {
         name?: string;

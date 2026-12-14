@@ -7,10 +7,10 @@ const fixtureURL = new URL("/compact-controls-fixture", baseURL).href;
 
 const source = `
     <script>
-        import Button from '$lib/components/base/button.svelte';
-        import Search from '$lib/components/base/search.svelte';
-        import SingleSelect from '$lib/components/base/single_select.svelte';
-        import Modal from '$lib/components/base/modal.svelte';
+        import Button from '#lib/components/base/button.svelte';
+        import Search from '#lib/components/base/search.svelte';
+        import SingleSelect from '#lib/components/base/single_select.svelte';
+        import Modal from '#lib/components/base/modal.svelte';
         let query = $state('existing query');
         let lastQuery = $state('not updated');
         let selected = $state('first');

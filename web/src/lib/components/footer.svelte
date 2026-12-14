@@ -1,9 +1,19 @@
 <script lang="ts">
+    import type { InstanceSettings } from "#lib/models/instance_settings.ts";
     import LogoTextLightWithVersion from "./logo/logo_text_light_with_version.svelte";
     import { _ } from "svelte-i18n";
     import VoyageTrack from "./logo/voyage_track.svelte";
 
-    let { homeVariant = false }: { homeVariant?: boolean } = $props();
+    let { homeVariant = false, instance }: { homeVariant?: boolean; instance?: InstanceSettings } = $props();
+
+    const instanceLinks = $derived(
+        [
+            { label: "imprint", href: instance?.imprint_url },
+            { label: "privacy-policy", href: instance?.privacy_url },
+            { label: "terms-of-service", href: instance?.terms_url },
+            { label: "contact", href: instance?.contact_url },
+        ].filter((link) => link.href),
+    );
 </script>
 
 {#if homeVariant}
@@ -12,6 +22,9 @@
             <VoyageTrack />
         </a>
         <nav aria-label={$_("resources")} class="flex flex-wrap items-center gap-6 text-sm">
+            {#each instanceLinks as link}
+                <a href={link.href}>{$_(link.label)}</a>
+            {/each}
             <a href="/#about">{$_("about")}</a>
             <a href="https://wanderer.to/run/installation/quick/">{$_("help")}</a>
             <a href="https://github.com/g-dxw/VoyageTrack">GitHub</a>
@@ -19,7 +32,7 @@
     </footer>
 {:else}
 <footer
-    class="bg-footer-background text-white w-full grid grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 p-5 sm:p-6 mt-6 rounded-t-2xl"
+    class="app-footer bg-footer-background text-white w-full grid grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 p-5 sm:p-6 mt-6 rounded-t-2xl"
 >
     <div class="col-span-3 lg:col-span-1 w-40 max-w-full [&>div]:w-full [&_svg]:w-full [&_svg]:h-auto">
         <LogoTextLightWithVersion></LogoTextLightWithVersion>
@@ -76,6 +89,18 @@
             </li>
         </ul>
     </div>
+    {#if instanceLinks.length}
+        <nav
+            class="col-span-full border-t border-white/20 pt-6 text-sm"
+            aria-label={$_("legal-and-contact")}
+        >
+            <ul class="instance-links flex flex-wrap gap-x-6 gap-y-2">
+                {#each instanceLinks as link (link.label)}
+                    <li><a href={link.href}>{$_(link.label)}</a></li>
+                {/each}
+            </ul>
+        </nav>
+    {/if}
 </footer>
 {/if}
 

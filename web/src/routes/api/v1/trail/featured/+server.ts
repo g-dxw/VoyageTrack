@@ -1,4 +1,4 @@
-import { loadHomepageFeaturedTrails } from "$lib/server/homepage_featured";
+import { loadHomepageFeaturedTrails } from "#lib/server/homepage_featured.ts";
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 

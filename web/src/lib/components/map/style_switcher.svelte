@@ -1,16 +1,17 @@
 <script lang="ts">
-    import type { StyleSwitcherControlOptions } from "$lib/vendor/maplibre-style-switcher/style-switcher-control";
+    import type { StyleSwitcherControlOptions } from "#lib/vendor/maplibre-style-switcher/style-switcher-control.ts";
     import { _ } from "svelte-i18n";
     import RadioGroup, { type RadioItem } from "../base/radio_group.svelte";
-    import { defaultMapState } from "$lib/vendor/maplibre-layer-manager/layers";
+    import { defaultMapState } from "#lib/vendor/maplibre-layer-manager/layers.ts";
     import { untrack } from "svelte";
-    import { mapStyleLabel } from "$lib/util/map_i18n";
+    import { mapStyleLabel } from "#lib/util/map_i18n.ts";
 
     interface Props {
         settings: StyleSwitcherControlOptions;
     }
 
     let { settings }: Props = $props();
+    const uid = $props.id();
 
     let mapState = $state(untrack(() => settings.state));
 
@@ -66,7 +67,7 @@
             ></button>
         </div>
         <RadioGroup
-            name="completed"
+            name="{uid}-map-style"
             items={styleItems}
             selected={selectedStyle}
             onchange={(style) => {
@@ -81,7 +82,7 @@
         {#each Object.keys(defaultMapState.overlays) as overlay}
             <div class="flex items-center mt-2 mb-4">
                 <input
-                    id="{overlay}-layer-checkbox"
+                    id="{uid}-{overlay}-layer-checkbox"
                     type="checkbox"
                     bind:checked={mapState.overlays[overlay]}
                     class="w-4 h-4 bg-input-background accent-primary border-input-border focus:ring-input-ring focus:ring-2"
@@ -90,7 +91,7 @@
                     }}
                 />
 
-                <label for="{overlay}-layer-checkbox" class="ms-2 text-sm"
+                <label for="{uid}-{overlay}-layer-checkbox" class="ms-2 text-sm"
                     >{$_(overlay)}</label
                 >
             </div>

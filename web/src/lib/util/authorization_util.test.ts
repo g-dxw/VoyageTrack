@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ env: { PUBLIC_PRIVATE_INSTANCE: "false" } }));
-vi.mock("$app/environment", () => ({ browser: false }));
-vi.mock("$env/dynamic/public", () => ({ env: state.env }));
+vi.mock("$app/env", () => ({ browser: false }));
+vi.mock("$app/env/public", () => state.env);
 import { isRouteProtected } from "./authorization_util";
 const url = (path: string) => new URL(path, "https://voyagetrack.example");
 

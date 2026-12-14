@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { sanitizeHTML } from "$lib/util/sanitize_html";
+    import { sanitizeHTML } from "#lib/util/sanitize_html.ts";
     import { goto } from "$app/navigation";
     import { page } from "$app/state";
-    import Tabs from "$lib/components/base/tabs.svelte";
-    import TrailDropdown, { type MergeResult } from "$lib/components/trail/trail_dropdown.svelte";
-    import { Comment } from "$lib/models/comment";
-    import { Tag } from "$lib/models/tag";
-    import type { Trail } from "$lib/models/trail";
+    import Tabs from "#lib/components/base/tabs.svelte";
+    import TrailDropdown, { type MergeResult } from "#lib/components/trail/trail_dropdown.svelte";
+    import { Comment } from "#lib/models/comment.ts";
+    import { Tag } from "#lib/models/tag.ts";
+    import type { Trail } from "#lib/models/trail.ts";
 
     import {
         comments,
@@ -14,27 +14,28 @@
         comments_delete,
         comments_index,
         comments_update,
-    } from "$lib/stores/comment_store";
-    import { currentUser } from "$lib/stores/user_store";
-    import { getFileURL, isVideoURL } from "$lib/util/file_util";
+    } from "#lib/stores/comment_store.ts";
+    import { currentUser } from "#lib/stores/user_store.ts";
+    import { getFileURL, isVideoURL } from "#lib/util/file_util.ts";
     import {
         formatDistance,
         formatElevation,
         formatHTMLAsTextPreview,
         formatTimeHHMM,
-    } from "$lib/util/format_util";
+        trailDisplayDuration,
+    } from "#lib/util/format_util.ts";
     import {
         displayCategoryIcon,
         displayCategoryName,
         displaySubcategoryIcon,
         displaySubcategoryLabel,
-    } from "$lib/util/category_util";
+    } from "#lib/util/category_util.ts";
 
-    import { browser } from "$app/environment";
-    import emptyStateTrailDark from "$lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
-    import emptyStateTrailLight from "$lib/assets/svgs/empty_states/empty_state_trail_light.svg";
-    import { theme } from "$lib/stores/theme_store";
-    import { show_toast } from "$lib/stores/toast_store.svelte";
+    import { browser } from "$app/env";
+    import emptyStateTrailDark from "#lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
+    import emptyStateTrailLight from "#lib/assets/svgs/empty_states/empty_state_trail_light.svg";
+    import { theme } from "#lib/stores/theme_store.ts";
+    import { show_toast } from "#lib/stores/toast_store.svelte.ts";
     import * as M from "maplibre-gl";
     import "photoswipe/style.css";
     import { onMount, untrack } from "svelte";
@@ -46,7 +47,7 @@
     import EmptyStateComment from "../empty_states/empty_state_comment.svelte";
     import EmptyStateDescription from "../empty_states/empty_state_description.svelte";
     import EmptyStatePhotos from "../empty_states/empty_state_photos.svelte";
-    import PhotoGallery from "../photo_gallery.svelte";
+    import PhotoGallery from "../photo/photo_gallery.svelte";
     import ShareInfo from "../share_info.svelte";
     import SummitLogTable from "../summit_log/summit_log_table.svelte";
     import MapWithElevationMaplibre from "./map_with_elevation_maplibre.svelte";
@@ -58,22 +59,22 @@
         summit_logs_update,
         summitLog,
         summitLogs,
-    } from "$lib/stores/summit_log_store";
-    import { SummitLog } from "$lib/models/summit_log";
+    } from "#lib/stores/summit_log_store.ts";
+    import { SummitLog } from "#lib/models/summit_log.ts";
     import SummitLogModal from "../summit_log/summit_log_modal.svelte";
     import SkeletonTable from "../base/skeleton_table.svelte";
     import ConfirmModal from "../confirm_modal.svelte";
-    import { handleFromRecordWithIRI } from "$lib/util/activitypub_util";
+    import { handleFromRecordWithIRI } from "#lib/util/activitypub_util.ts";
     import LikeButton from "./like_button.svelte";
     import Editor from "../base/editor.svelte";
     import {
         trails_update,
         trails_update_metadata,
-    } from "$lib/stores/trail_store";
+    } from "#lib/stores/trail_store.ts";
     import Combobox, { type ComboboxItem } from "../base/combobox.svelte";
-    import { tags_index } from "$lib/stores/tag_store";
-    import { withShareToken } from "$lib/util/url_util";
-    import { normalizeNewTagName } from "$lib/util/tag_name";
+    import { tags_index } from "#lib/stores/tag_store.ts";
+    import { withShareToken } from "#lib/util/url_util.ts";
+    import { normalizeNewTagName } from "#lib/util/tag_name.ts";
 
     interface Props {
         initTrail: Trail;
@@ -81,6 +82,7 @@
         mode?: "overview" | "map" | "list";
         markers?: M.Marker[];
         activeTab?: number;
+        onback?: () => void;
     }
 
     let {
@@ -89,6 +91,7 @@
         mode = "map",
         markers = [],
         activeTab = 0,
+        onback,
     }: Props = $props();
 
     let summitLogModal: SummitLogModal;
@@ -492,11 +495,12 @@
 >
     <div class="trail-info-panel-header">
         <section class="relative">
-            {#if mode !== "list"}
+            {#if mode !== "list" || onback}
                 <button
+                    type="button"
                     aria-label={$_("back")}
-                    class="bg-black/40 text-white text-lg rounded-full w-11 h-11 sm:w-10 sm:h-10 hover:bg-black/50 transition-colors focus:ring-4 focus:ring-primary/70 top-4 left-4 absolute"
-                    onclick={() => history.back()}
+                    class="bg-black/40 text-white text-lg rounded-full w-11 h-11 sm:w-10 sm:h-10 hover:bg-black/50 transition-colors focus:ring-4 focus:ring-primary/70 top-6 left-6 absolute"
+                    onclick={onback ?? (() => history.back())}
                 >
                     <i class="fa fa-arrow-left"></i>
                 </button>
@@ -706,10 +710,12 @@
                                 {trail.location}
                             </h3>
                         {/if}
-                        <h3>
-                            <i class="fa fa-gauge mr-2"></i>
-                            {$_(trail.difficulty ?? "?")}
-                        </h3>
+                        {#if trail.difficulty}
+                            <h3>
+                                <i class="fa fa-gauge mr-2"></i>
+                                {$_(trail.difficulty)}
+                            </h3>
+                        {/if}
                         <h3>
                             <i
                                 class="fa {trail.completed
@@ -757,7 +763,7 @@
                         <i class="fa fa-clock"></i>
                     {/if}</span
                 >
-                <span class="">{formatTimeHHMM(trail.duration)}</span>
+                <span class="">{formatTimeHHMM(trailDisplayDuration(trail))}</span>
             </div>
             <div class="flex flex-col items-center">
                 <span class="font-medium text-center"
@@ -808,7 +814,7 @@
             class="grid grid-cols-1 my-4 gap-5"
             class:xl:grid-cols-[1fr_18rem]={mode == "overview"}
         >
-            <div class="order-1 xl:-order-1">
+            <div class="order-1 xl:-order-1 min-w-0">
                 <div class="group flex items-center gap-2 my-4">
                     <h4 class="text-2xl font-semibold">
                         {$_("description")}
@@ -847,7 +853,7 @@
                         </div>
                     </div>
                 {:else if trail.description?.length}
-                    <article class="text-justify whitespace-pre-line text-sm">
+                    <article class="text-justify whitespace-pre-line text-sm wrap-anywhere">
                         {#if descriptionPreview.truncated && !fullDescription}
                             <div>{descriptionPreview.text}</div>
                             <button

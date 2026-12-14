@@ -1,32 +1,35 @@
 <script lang="ts">
-    import { sanitizeHTML } from "$lib/util/sanitize_html";
-    import { localizeAboutMarkdown } from "$lib/i18n/about";
+    import { sanitizeHTML } from "#lib/util/sanitize_html.ts";
+    import { localizeAboutMarkdown } from "#lib/i18n/about.ts";
     import { goto } from "$app/navigation";
     import { page } from "$app/state";
     import Search, {
         type SearchItem,
-    } from "$lib/components/base/search.svelte";
-    import FloatingIsland from "$lib/components/3D/floating_island.svelte";
-    import FeaturedTrailCard from "$lib/components/trail/featured_trail_card.svelte";
+    } from "#lib/components/base/search.svelte";
+    import FloatingIsland from "#lib/components/3D/floating_island.svelte";
+    import FeaturedTrailCard from "#lib/components/trail/featured_trail_card.svelte";
     import {
         defaultTrailSearchAttributes,
         type TrailSearchResult,
-    } from "$lib/models/trail.js";
+    } from "#lib/models/trail.ts";
     import {
         searchActors,
         searchMulti,
         type ListSearchResult,
         type LocationSearchResult,
-    } from "$lib/stores/search_store.js";
-    import { getIconForLocation } from "$lib/util/icon_util.js";
+    } from "#lib/stores/search_store.ts";
+    import { getIconForLocation } from "#lib/util/icon_util.ts";
+    import { instanceText } from "#lib/util/instance_util.ts";
     import { marked } from "marked";
     import { onMount } from "svelte";
-    import { _ } from "svelte-i18n";
+    import { _, locale } from "svelte-i18n";
 
     let { data } = $props();
 
     let searchDropdownItems: SearchItem[] = $state([]);
 
+    const headline = $derived(instanceText(data.instance, "headline", $locale) || $_("home-hero-title"));
+    const intro = $derived(instanceText(data.instance, "intro", $locale) || $_("home-hero-description"));
     let aboutMarkdown = $state<string | null>(null);
     const about = $derived(marked.parse(
         localizeAboutMarkdown(aboutMarkdown, $_("home-about-description")),
@@ -34,6 +37,7 @@
     ));
 
     onMount(async () => {
+        if (data.about) return;
         try {
             const markdownResponse = await fetch("/md/about.md");
             if (markdownResponse.ok) {
@@ -116,8 +120,8 @@
 </script>
 
 <svelte:head>
-    <title>{$_("home")} | VoyageTrack</title>
-    <meta name="description" content={$_("home-hero-description")} />
+    <title>{$_("home")} | {data.instance?.name?.trim() || "VoyageTrack"}</title>
+    <meta name="description" content={intro} />
 </svelte:head>
 
 <main class="homepage-content mx-auto w-full max-w-7xl px-4 sm:px-8 lg:px-12">
@@ -132,10 +136,10 @@
         <div class="relative z-10 flex min-w-0 flex-col items-start gap-6 py-4 lg:py-8">
             <p class="home-eyebrow text-sm font-semibold">{$_("home-hero-eyebrow")}</p>
             <h1 id="home-heading" class="home-heading text-4xl lg:text-6xl font-bold">
-                {$_("home-hero-title")}
+                {headline}
             </h1>
             <p class="home-copy home-muted max-w-md text-base leading-relaxed">
-                {$_("home-hero-description")}
+                {intro}
             </p>
             <a class="home-action home-primary" href="/trails">
                 {$_("home-browse-trails")}
@@ -213,7 +217,7 @@
             <h2 id="home-invitation-heading" class="home-section-heading text-2xl sm:text-3xl font-bold">{$_("home-invitation-title")}</h2>
             <section id="about" aria-label={$_("about")}>
                 <div class="prose home-copy home-muted max-w-xl dark:prose-invert">
-                    {@html sanitizeHTML(about)}
+                    {@html sanitizeHTML(data.about || about)}
                 </div>
             </section>
             {#if page.data.user}

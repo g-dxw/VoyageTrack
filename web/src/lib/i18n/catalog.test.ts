@@ -4,7 +4,7 @@ import { IntlMessageFormat } from "intl-messageformat";
 import { describe, expect, it } from "vitest";
 import en from "./locales/en.json";
 import zh from "./locales/zh.json";
-import { defaultMapState } from "$lib/vendor/maplibre-layer-manager/layers";
+import { defaultMapState } from "#lib/vendor/maplibre-layer-manager/layers.ts";
 
 function flatten(messages: Record<string, unknown>, prefix = ""): Record<string, string> {
     const result: Record<string, string> = {};

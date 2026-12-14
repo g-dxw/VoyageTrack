@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -22,9 +23,9 @@ var SearchWriteOptions = &meilisearch.DocumentOptions{PrimaryKey: meilisearch.St
 // and list documents in full but actor documents by preferred_username only,
 // so a change to any other actor field is only picked up through a bump.
 var SearchDocumentVersions = map[string]int{
-	"trails": 1,
-	"lists":  1,
-	"actors": 1,
+	"trails": 4, // Rebuilds with a single, nullable difficulty field.
+	"lists":  2,
+	"actors": 2,
 }
 
 func documentFromTrailRecord(r *core.Record, author *core.Record, includeShares bool) (map[string]interface{}, error) {
@@ -93,7 +94,8 @@ func documentFromTrailRecord(r *core.Record, author *core.Record, includeShares 
 		"elevation_gain":             r.GetFloat("elevation_gain"),
 		"elevation_loss":             r.GetFloat("elevation_loss"),
 		"duration":                   r.GetFloat("duration"),
-		"difficulty":                 difficultyToNumber(r.GetString("difficulty")),
+		"moving_duration":            r.GetFloat("moving_duration"),
+		"difficulty":                 trailSearchDifficulty(r.GetString("difficulty")),
 		"category":                   category,
 		"category_id":                categoryIDValue,
 		"category_icon":              categoryIcon,
@@ -138,7 +140,9 @@ func documentFromTrailRecord(r *core.Record, author *core.Record, includeShares 
 	return document, nil
 }
 
-func difficultyToNumber(difficulty string) int32 {
+// trailSearchDifficulty returns the JSON value for difficulty, including an
+// explicit null to clear a rating even on a partial document update.
+func trailSearchDifficulty(difficulty string) any {
 	switch difficulty {
 	case "easy":
 		return 0
@@ -146,9 +150,9 @@ func difficultyToNumber(difficulty string) int32 {
 		return 1
 	case "difficult":
 		return 2
+	default:
+		return nil
 	}
-
-	return 0
 }
 
 func getStoredBounds(r *core.Record) [4]float64 {
@@ -170,7 +174,7 @@ func getStoredBounds(r *core.Record) [4]float64 {
 // documentFromListRecord builds a list's search document. Its totals are
 // summed from the list's trails in this database; a remote list has local
 // copies of its trails once it has been opened here and fully synced.
-func documentFromListRecord(r *core.Record, author *core.Record, includeShares bool) (map[string]any, error) {
+func documentFromListRecord(app core.App, r *core.Record, author *core.Record, includeShares bool) (map[string]any, error) {
 	if author == nil {
 		return nil, fmt.Errorf("list %s has missing author reference %q", r.Id, r.GetString("author"))
 	}
@@ -179,9 +183,13 @@ func documentFromListRecord(r *core.Record, author *core.Record, includeShares b
 	totalElevationLoss := 0.0
 	totalDistance := 0.0
 	totalDuration := 0.0
-	trails := len(r.GetStringSlice("trails"))
+	readable, err := listTrailsReadableByAuthor(app, author.Id, r.ExpandedAll("trails"))
+	if err != nil {
+		return nil, err
+	}
+	trails := len(readable)
 
-	for _, t := range r.ExpandedAll("trails") {
+	for _, t := range readable {
 		totalElevationGain += t.GetFloat("elevation_gain")
 		totalElevationLoss += t.GetFloat("elevation_loss")
 		totalDistance += t.GetFloat("distance")
@@ -253,6 +261,34 @@ func TrailSearchDocuments(app core.App, records []*core.Record) (documents []map
 		func(r *core.Record) (map[string]any, error) { return TrailSearchDocument(app, r) })
 }
 
+// Search totals obey the list author's access, including explicitly shared
+// private trails. Lookup shares in bounded batches instead of one per trail.
+func listTrailsReadableByAuthor(app core.App, authorID string, trails []*core.Record) ([]*core.Record, error) {
+	privateIDs := []string{}
+	allowed := map[string]bool{}
+	for _, trail := range trails {
+		if trail.GetBool("public") || trail.GetString("author") == authorID {
+			allowed[trail.Id] = true
+		} else {
+			privateIDs = append(privateIDs, trail.Id)
+		}
+	}
+	shares, err := recordsByFieldValues(app, "trail_share", "trail", privateIDs, "actor={:actor}", dbx.Params{"actor": authorID})
+	if err != nil {
+		return nil, err
+	}
+	for _, share := range shares {
+		allowed[share.GetString("trail")] = true
+	}
+	readable := make([]*core.Record, 0, len(trails))
+	for _, trail := range trails {
+		if allowed[trail.Id] {
+			readable = append(readable, trail)
+		}
+	}
+	return readable, nil
+}
+
 // listSearchExpands are the relations a list's full search document reads.
 var listSearchExpands = []string{"trails", "list_share_via_list", "author"}
 
@@ -260,7 +296,7 @@ var listSearchExpands = []string{"trails", "list_share_via_list", "author"}
 func ListSearchDocuments(app core.App, records []*core.Record) (documents []map[string]any, errs []error) {
 	return searchDocumentsOf(app, records, listSearchExpands,
 		func(r *core.Record) (map[string]any, error) {
-			return documentFromListRecord(r, r.ExpandedOne("author"), true)
+			return documentFromListRecord(app, r, r.ExpandedOne("author"), true)
 		},
 		func(r *core.Record) (map[string]any, error) { return ListSearchDocument(app, r) })
 }
@@ -406,7 +442,7 @@ func ListSearchDocument(app core.App, r *core.Record) (map[string]any, error) {
 		return nil, fmt.Errorf("failed to expand author: %v", errs)
 	}
 
-	return documentFromListRecord(r, r.ExpandedOne("author"), true)
+	return documentFromListRecord(app, r, r.ExpandedOne("author"), true)
 }
 
 func IndexLists(app core.App, lists []*core.Record, client meilisearch.ServiceManager) error {
@@ -432,7 +468,7 @@ func UpdateList(app core.App, r *core.Record, author *core.Record, client meilis
 		return fmt.Errorf("failed to expand trails: %v", errs)
 	}
 
-	documents, err := documentFromListRecord(r, author, false)
+	documents, err := documentFromListRecord(app, r, author, false)
 	if err != nil {
 		return err
 	}

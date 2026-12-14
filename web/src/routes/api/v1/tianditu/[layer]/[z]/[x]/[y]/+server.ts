@@ -1,5 +1,5 @@
 import { error, type RequestEvent } from "@sveltejs/kit";
-import { TIANDITU_API_KEY } from "$lib/config/map";
+import { TIANDITU_API_KEY } from "#lib/config/map.ts";
 
 const TIANDITU_TILE_HOST = "https://t0.tianditu.gov.cn";
 const TIANDITU_LAYERS: Record<string, string> = {

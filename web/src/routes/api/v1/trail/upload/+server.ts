@@ -1,10 +1,11 @@
-import GPX from "$lib/models/gpx/gpx";
-import type { Trail, TrailSearchResult } from "$lib/models/trail";
-import { searchLocationReverse } from "$lib/stores/search_store";
-import { trails_create } from "$lib/stores/trail_store";
-import { handleError } from "$lib/util/api_util";
-import { fromFile, gpx2trail } from "$lib/util/gpx_util";
-import { json, type RequestEvent } from "@sveltejs/kit";
+import GPX from "#lib/models/gpx/gpx.ts";
+import type { Trail, TrailSearchResult } from "#lib/models/trail.ts";
+import { searchLocationReverse } from "#lib/stores/search_store.ts";
+import { trails_create } from "#lib/stores/trail_store.ts";
+import { elevationFetch, withParseSlot } from "#lib/server/parse_slot.ts";
+import { handleError } from "#lib/util/api_util.ts";
+import { fromUpload, gpx2trail } from "#lib/util/gpx_util.ts";
+import type { RequestEvent } from "@sveltejs/kit";
 import type { Meilisearch } from "meilisearch";
 import { ClientResponseError } from "pocketbase";
 
@@ -13,7 +14,7 @@ import { ClientResponseError } from "pocketbase";
  * /api/v1/trail/upload:
  *   put:
  *     summary: Upload and parse GPX file as trail
- *     description: Uploads a GPX file, parses it to extract trail data, performs duplicate detection, and indexes in search
+ *     description: Uploads a GPX file, extracts trail data, checks for duplicates, and indexes the new trail in search. A supplied grade is stored; difficulty is not inferred from the file.
  *     tags:
  *       - Trails
  *     requestBody:
@@ -22,6 +23,7 @@ import { ClientResponseError } from "pocketbase";
  *         multipart/form-data:
  *           schema:
  *             type: object
+ *             required: [file]
  *             properties:
  *               file:
  *                 type: string
@@ -30,45 +32,78 @@ import { ClientResponseError } from "pocketbase";
  *                 type: string
  *               ignoreDuplicates:
  *                 type: boolean
+ *               difficulty:
+ *                 type: string
+ *                 enum: [easy, moderate, difficult, '']
+ *                 description: Optional single text field. Omit it or send an empty string for an ungraded trail.
  *     responses:
- *       201:
+ *       200:
  *         description: Trail created from GPX
  *         content:
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/Trail'
  *       400:
- *         description: Bad Request - Invalid or empty GPX file
+ *         description: Bad Request - invalid or empty GPX file, invalid multipart body, duplicate trail, or invalid difficulty
  *       401:
  *         description: Unauthorized
+ *       413:
+ *         description: The file is too large to parse
  *       500:
  *         description: Internal Server Error
+ *       503:
+ *         description: Too many files are waiting to be parsed
  */
 export async function PUT(event: RequestEvent) {
     if (!event.locals.user) {
-        return json({ message: "Unauthorized" }, { status: 401 });
+        return Response.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     try {
-        const data = await event.request.formData();
+        const data = await event.request.formData().catch((e) => {
+            // The request hook's 413 reaches this point as an HttpError.
+            if (e instanceof TypeError) {
+                console.error(e);
+                throw new ClientResponseError({ status: 400, response: { message: "Invalid multipart body" } });
+            }
+            throw e;
+        });
 
         const sourceFile = data.get("file");
         if (!(sourceFile instanceof Blob)) {
-            throw new ClientResponseError({ status: 400, response: { message: "Missing file" } });
+            throw new ClientResponseError({ status: 400, response: { message: "Invalid file" } });
         }
-        const { gpxData, gpxFile } = await fromFile(sourceFile)
+        const difficulties = data.getAll("difficulty");
+        const [difficulty = ""] = difficulties;
+        if (difficulties.length > 1 || (difficulty !== "" && difficulty !== "easy" && difficulty !== "moderate" && difficulty !== "difficult")) {
+            throw new ClientResponseError({
+                status: 400,
+                response: { message: "Invalid difficulty: expected a single text value (easy, moderate, difficult, or empty)" },
+            });
+        }
 
-        if (!gpxData.length) {
-            throw new ClientResponseError({ status: 400, response: { message: "Empty file" } })
-        }
-        let parseResult: { trail: Trail, gpx: GPX };
-        try {
-            parseResult = await gpx2trail(gpxData, data.get("name") as string | undefined, true, event.fetch);
-        } catch (e: any) {
-            console.error(e)
-            throw new ClientResponseError({ status: 400, response: { message: "Invalid file" } })
-        }
+        const { gpxFile, parseResult } = await withParseSlot(async () => {
+            const { gpxData, gpxFile } = await fromUpload(sourceFile)
+
+            if (!gpxData.length) {
+                throw new ClientResponseError({ status: 400, response: { message: "Empty file" } })
+            }
+            let parseResult: { trail: Trail, gpx: GPX };
+            try {
+                parseResult = await gpx2trail(gpxData, data.get("name") as string | undefined, true, elevationFetch(event.fetch));
+            } catch (e: any) {
+                console.error(e)
+                throw new ClientResponseError({ status: 400, response: { message: "Invalid file" } })
+            }
+            if (!parseResult.gpx.hasPositions()) {
+                throw new ClientResponseError({ status: 400, response: { message: "No track points" } })
+            }
+            return { gpxFile, parseResult };
+        });
         let trail = parseResult.trail;
+        if (difficulty !== "") {
+            trail.difficulty = difficulty;
+        }
 
         const ignoreDuplicates = data.get("ignoreDuplicates") === "true"
         if (!ignoreDuplicates) {
@@ -118,7 +153,7 @@ export async function PUT(event: RequestEvent) {
             console.error(e)
             return handleError(e)
         }
-        return json(trail);
+        return Response.json(trail);
 
     } catch (e: any) {
         return handleError(e)

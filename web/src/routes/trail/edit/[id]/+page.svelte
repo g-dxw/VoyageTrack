@@ -1,43 +1,42 @@
 <script lang="ts">
-    import Button from "$lib/components/base/button.svelte";
-    import Datepicker from "$lib/components/base/datepicker.svelte";
-    import Select from "$lib/components/base/select.svelte";
-    import TextField from "$lib/components/base/text_field.svelte";
-    import Toggle from "$lib/components/base/toggle.svelte";
-    import ListSearchModal from "$lib/components/list/list_search_modal.svelte";
-    import SummitLogCard from "$lib/components/summit_log/summit_log_card.svelte";
-    import SummitLogModal from "$lib/components/summit_log/summit_log_modal.svelte";
-    import MapWithElevationMaplibre from "$lib/components/trail/map_with_elevation_maplibre.svelte";
-    import PhotoPicker from "$lib/components/trail/photo_picker.svelte";
-    import TrailAnchorList from "$lib/components/trail/trail_anchor_list.svelte";
-    import WaypointCard from "$lib/components/waypoint/waypoint_card.svelte";
+    import Button from "#lib/components/base/button.svelte";
+    import Datepicker from "#lib/components/base/datepicker.svelte";
+    import Select from "#lib/components/base/select.svelte";
+    import TextField from "#lib/components/base/text_field.svelte";
+    import Toggle from "#lib/components/base/toggle.svelte";
+    import ListSearchModal from "#lib/components/list/list_search_modal.svelte";
+    import SummitLogCard from "#lib/components/summit_log/summit_log_card.svelte";
+    import SummitLogModal from "#lib/components/summit_log/summit_log_modal.svelte";
+    import MapWithElevationMaplibre from "#lib/components/trail/map_with_elevation_maplibre.svelte";
+    import PhotoPicker from "#lib/components/photo/photo_picker.svelte";
+    import TrailAnchorList from "#lib/components/trail/trail_anchor_list.svelte";
+    import WaypointCard from "#lib/components/waypoint/waypoint_card.svelte";
     import WaypointMergeModal, {
         type WaypointMergeOptions,
-    } from "$lib/components/waypoint/waypoint_merge_modal.svelte";
-    import WaypointModal from "$lib/components/waypoint/waypoint_modal.svelte";
-    import { SummitLogCreateSchema } from "$lib/models/api/summit_log_schema.js";
-    import { TrailCreateSchema } from "$lib/models/api/trail_schema.js";
-    import { WaypointCreateSchema } from "$lib/models/api/waypoint_schema.js";
-    import GPX from "$lib/models/gpx/gpx";
-    import GPXWaypoint from "$lib/models/gpx/waypoint";
-    import type { List } from "$lib/models/list";
-    import { SummitLog } from "$lib/models/summit_log";
-    import { Trail, hasDuplicatePhotos } from "$lib/models/trail";
-    import type { RoutingOptions, ValhallaAnchor } from "$lib/models/valhalla";
-    import type { OverpassPopupActionFactory } from "$lib/vendor/maplibre-layer-manager/overpass-layer";
-    import { type OverpassPopupAction } from "$lib/util/maplibre_util";
-    import { Waypoint } from "$lib/models/waypoint";
+    } from "#lib/components/waypoint/waypoint_merge_modal.svelte";
+    import WaypointModal from "#lib/components/waypoint/waypoint_modal.svelte";
+    import { SummitLogCreateSchema } from "#lib/models/api/summit_log_schema.ts";
+    import { TrailCreateSchema } from "#lib/models/api/trail_schema.ts";
+    import { WaypointCreateSchema } from "#lib/models/api/waypoint_schema.ts";
+    import GPX from "#lib/models/gpx/gpx.ts";
+    import type { List } from "#lib/models/list.ts";
+    import { SummitLog } from "#lib/models/summit_log.ts";
+    import { Trail, hasDuplicatePhotos } from "#lib/models/trail.ts";
+    import type { RoutingOptions, ValhallaAnchor } from "#lib/models/valhalla.ts";
+    import type { OverpassPopupActionFactory } from "#lib/vendor/maplibre-layer-manager/overpass-layer.ts";
+    import { type OverpassPopupAction } from "#lib/util/maplibre_util.ts";
+    import { Waypoint } from "#lib/models/waypoint.ts";
     import {
         lists_add_trail,
         lists_remove_trail,
-    } from "$lib/stores/list_store";
-    import { summitLog } from "$lib/stores/summit_log_store";
-    import { show_toast } from "$lib/stores/toast_store.svelte.js";
+    } from "#lib/stores/list_store.ts";
+    import { summitLog } from "#lib/stores/summit_log_store.ts";
+    import { show_toast } from "#lib/stores/toast_store.svelte.ts";
     import {
         trail,
         trails_create,
         trails_update,
-    } from "$lib/stores/trail_store.js";
+    } from "#lib/stores/trail_store.ts";
     import {
         valhallaStore,
         calculateRouteBetween,
@@ -48,6 +47,7 @@
         insertIntoRoute,
         normalizeRouteTime,
         recalculateHeight,
+        rememberMovingDuration,
         resetRoute,
         reverseRoute,
         setRoute,
@@ -56,74 +56,79 @@
         redo,
         revertRouteChange,
         clearUndoRedoStack,
-    } from "$lib/stores/valhalla_store.svelte.js";
-    import { waypoint } from "$lib/stores/waypoint_store";
-    import { getFileURL } from "$lib/util/file_util";
+    } from "#lib/stores/valhalla_store.svelte.ts";
+    import { waypoint } from "#lib/stores/waypoint_store.ts";
+    import { getFileURL } from "#lib/util/file_util.ts";
     import {
         formatDistance,
         formatElevation,
         formatTimeHHMM,
-    } from "$lib/util/format_util";
-    import { cropGPX, fromFile, gpx2trail } from "$lib/util/gpx_util";
-    import { routeToStoredGpx, splitTrackSegmentsAtAnchors } from "$lib/util/gpx_segment_util";
+    } from "#lib/util/format_util.ts";
+    import { cropGPX, fromFile, gpx2trail } from "#lib/util/gpx_util.ts";
+    import { invalidFields } from "#lib/util/form_util.ts";
+    import { getCoordinateAtDistance, hasCropInterpolationBasis } from "#lib/models/gpx/crop.ts";
+    import { routeToStoredGpx, splitTrackSegmentsAtAnchors, storedDurationMs } from "#lib/util/gpx_segment_util.ts";
 
     import { page } from "$app/state";
-    import emptyStateTrailDark from "$lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
-    import emptyStateTrailLight from "$lib/assets/svgs/empty_states/empty_state_trail_light.svg";
+    import emptyStateTrailDark from "#lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
+    import emptyStateTrailLight from "#lib/assets/svgs/empty_states/empty_state_trail_light.svg";
     import Combobox, {
         type ComboboxItem,
-    } from "$lib/components/base/combobox.svelte";
-    import type { DropdownItem } from "$lib/components/base/dropdown.svelte";
-    import Editor from "$lib/components/base/editor.svelte";
+    } from "#lib/components/base/combobox.svelte";
+    import type { DropdownItem } from "#lib/components/base/dropdown.svelte";
+    import Editor from "#lib/components/base/editor.svelte";
     import Search, {
         type SearchItem,
-    } from "$lib/components/base/search.svelte";
-    import RouteEditor from "$lib/components/trail/route_editor.svelte";
-    import { TagCreateSchema } from "$lib/models/api/tag_schema.js";
-    import { convertDMSToDD } from "$lib/models/gpx/utils.js";
-    import { Tag } from "$lib/models/tag.js";
+    } from "#lib/components/base/search.svelte";
+    import RouteEditor from "#lib/components/trail/route_editor.svelte";
+    import { TagCreateSchema } from "#lib/models/api/tag_schema.ts";
+    import { Tag } from "#lib/models/tag.ts";
     import {
         searchLocationReverse,
         searchLocations,
-    } from "$lib/stores/search_store.js";
-    import { tags_index } from "$lib/stores/tag_store.js";
-    import { theme } from "$lib/stores/theme_store.js";
-    import { currentUser } from "$lib/stores/user_store.js";
-    import { designSelectableCategories } from "$lib/util/category_util";
+    } from "#lib/stores/search_store.ts";
+    import { tags_index } from "#lib/stores/tag_store.ts";
+    import { theme } from "#lib/stores/theme_store.ts";
+    import { currentUser } from "#lib/stores/user_store.ts";
+    import { designSelectableCategories } from "#lib/util/category_util.ts";
     import {
-        convertDateTimeOriginalToDate,
-        convertGPSTimestampToDate,
         dateInputValue,
-    } from "$lib/util/date_util";
-    import { getIconForLocation } from "$lib/util/icon_util.js";
-    import { normalizeNewTagName } from "$lib/util/tag_name";
+    } from "#lib/util/date_util.ts";
+    import { getIconForLocation } from "#lib/util/icon_util.ts";
+    import { normalizeNewTagName } from "#lib/util/tag_name.ts";
     import {
         createAnchorMarker,
         createEditTrailMapPopup,
         FontawesomeMarker,
-    } from "$lib/util/maplibre_util";
+    } from "#lib/util/maplibre_util.ts";
     import {
         renderValhallaAnchorMarker,
         valhallaAnchorTitle,
-    } from "$lib/util/valhalla_anchor_util";
-    import EXIF from "$lib/vendor/exif-js/exif.js";
+    } from "#lib/util/valhalla_anchor_util.ts";
+    import { extractDevicePhotoExif } from "#lib/util/exif_util.ts";
+    import { MAX_PHOTO_SIZE_BYTES, MAX_WAYPOINT_PHOTOS } from "#lib/util/photo_limits.ts";
     import {
         haversineCumulatedDistanceWgs84,
         MIN_STORED_DISTANCE_METERS,
-    } from "$lib/vendor/maplibre-elevation-profile/tools";
-    import { validator } from "@felte/validator-zod";
+    } from "#lib/vendor/maplibre-elevation-profile/tools.ts";
+    import { validator } from "#lib/vendor/felte-validator-zod/index.ts";
     import cryptoRandomString from "crypto-random-string";
     import { createForm } from "felte";
+    import {
+        completionDateValue,
+        copyTrailEditorValues,
+        initialTrailFormValues,
+    } from "#lib/util/trail_editor_util.ts";
     import * as M from "maplibre-gl";
     import { onMount, untrack } from "svelte";
     import { _, locale } from "svelte-i18n";
     import { backInOut } from "svelte/easing";
     import { fly } from "svelte/transition";
     import { z } from "zod";
-    import Track from "$lib/models/gpx/track.js";
-    import TrackSegment from "$lib/models/gpx/track-segment.js";
-    import ConfirmModal from "$lib/components/confirm_modal.svelte";
-    import CategoryPicker from "$lib/components/trail/category_picker.svelte";
+    import Track from "#lib/models/gpx/track.ts";
+    import TrackSegment from "#lib/models/gpx/track-segment.ts";
+    import ConfirmModal from "#lib/components/confirm_modal.svelte";
+    import CategoryPicker from "#lib/components/trail/category_picker.svelte";
 
     let { data } = $props();
 
@@ -132,6 +137,17 @@
     let mapPopup: M.Popup | undefined;
     let mapTrail: Trail[] = $state([]);
     let lists = $state(untrack(() => data.lists));
+    // For the federation hints: whether the stored trail is public, and what
+    // the toggle started at, which for a new trail is the privacy default.
+    // Only moving the toggle away from where it started explains publishing.
+    let savedPublic = $state(untrack(() => !!data.trail.id && data.trail.public));
+    let startPublic = $state(
+        untrack(() =>
+            data.trail.id
+                ? data.trail.public
+                : page.data.settings?.privacy?.trails === "public",
+        ),
+    );
 
     let waypointModal: WaypointModal;
     let waypointMergeModal: WaypointMergeModal;
@@ -147,6 +163,15 @@
     let photoFiles: File[] = $state([]);
 
     let gpxFile: File | Blob | null = null;
+    const manualDifficulty: NonNullable<Trail["difficulty"]> | "" = untrack(
+        () => data.trail.difficulty ?? "",
+    );
+    let defaultDifficulty = manualDifficulty;
+    let difficultyEdited = false;
+    const importDifficultyBeforeReset = new WeakMap<
+        (typeof valhallaStore.undoStack)[number],
+        typeof manualDifficulty
+    >();
 
     let drawingActive = $state(false);
     let showWaypointsWhileDrawing = $state(true);
@@ -177,10 +202,30 @@
 
     let searchDropdownItems: SearchItem[] = $state([]);
     let selectedSearchLocation: SearchItem | null = $state(null);
-    let cropStartMarker: FontawesomeMarker;
-    let cropEndMarker: FontawesomeMarker;
+    let cropStartMarker: FontawesomeMarker | null = null;
+    let cropEndMarker: FontawesomeMarker | null = null;
 
-    let croppedGPX: GPX | null = null;
+    // Pending, uncommitted crop. This is PREVIEW state and must never reach
+    // $formData — $formData is committed trail state that onSubmit() persists
+    // verbatim, so writing a preview into it both destroys whatever the user
+    // had typed and lets a Save mid-preview persist cropped metrics next to
+    // the uncropped GPX. Only confirmCrop() promotes a preview to committed
+    // state, and it does so by mutating the route and letting the normal
+    // updateTrailWithRouteData() path recompute the form.
+    // Optional to mirror GPXFeature: the format helpers render `-` for a
+    // missing value, which is the honest display for a GPX carrying no
+    // elevation data. Defaulting to 0 here would invent a reading.
+    type CropTotals = {
+        distance?: number;
+        duration?: number;
+        elevationGain?: number;
+        elevationLoss?: number;
+    };
+    let cropPreview: { gpx: GPX; totals: CropTotals } | null = $state(null);
+    // Whether the crop panel is open. Together with the interpolation basis
+    // this is the single source of truth for crop marker visibility — see the
+    // $effect below.
+    let cropPanelOpen = $state(false);
 
     const PhotoCloneSourceSchema = z.object({
         id: z.string(),
@@ -218,6 +263,9 @@
     };
 
     const ClientTrailCreateSchema = TrailCreateSchema.extend({
+        // The shared schema already accepts blank. Keep "" in the editor form type
+        // so multipart serialization can send it explicitly to clear the grade.
+        difficulty: z.literal("").or(TrailCreateSchema.shape.difficulty),
         expand: z
             .object({
                 gpx_data: z.string().optional(),
@@ -265,26 +313,33 @@
         );
     }
 
-    const getInitialFormValues = () => ({
-        ...data.trail,
-        completed_at: completionDateValue(data.trail.completed_at),
-        public: data.trail.id
-            ? data.trail.public
-            : page.data.settings?.privacy?.trails === "public",
-        category: defaultCategoryId(),
-        subcategory: data.trail.subcategory || "",
-    });
-
     const {
         form,
         errors,
         data: formData,
         setFields,
     } = createForm<z.infer<typeof ClientTrailCreateSchema>>({
-        initialValues: getInitialFormValues(),
-        extend: validator({
-            schema: ClientTrailCreateSchema,
-        }),
+        initialValues: untrack(() =>
+            initialTrailFormValues(data.trail, {
+                public: page.data.settings?.privacy?.trails === "public",
+                category: defaultCategoryId(),
+            }),
+        ),
+        extend: [
+            validator({
+                schema: ClientTrailCreateSchema,
+            }),
+            // Felte only fills $errors, and not every field shows its error.
+            () => ({
+                onSubmitError: ({ errors }) => {
+                    show_toast({
+                        type: "error",
+                        icon: "close",
+                        text: `${$_("error-saving-trail")}: ${invalidFields(errors).join(", ")}`,
+                    });
+                },
+            }),
+        ],
         onSubmit: async (form) => {
             loading = true;
             try {
@@ -303,17 +358,6 @@
                     await prepareDuplicateLegacyPhotos(form as Trail),
                 );
 
-                if (!form.photos?.length && !photoFiles.length) {
-                    const canvas = document.querySelector(
-                        "#map .maplibregl-canvas",
-                    ) as HTMLCanvasElement;
-
-                    const dataURL = canvas.toDataURL("image/webp", 0.3);
-                    const response = await fetch(dataURL);
-                    const blob = await response.blob();
-                    photoFiles = [new File([blob], "route")];
-                }
-
                 form.expand!.gpx_data = routeToStoredGpx(valhallaStore.route);
                 if (
                     form.expand!.gpx_data &&
@@ -324,18 +368,11 @@
                     });
                 }
 
-                if (
-                    (!form.lat || !form.lon) &&
-                    valhallaStore.route.trk?.at(0)?.trkseg?.at(0)?.trkpt?.at(0)
-                ) {
-                    form.lat = valhallaStore.route.trk
-                        ?.at(0)
-                        ?.trkseg?.at(0)
-                        ?.trkpt?.at(0)?.$.lat;
-                    form.lon = valhallaStore.route.trk
-                        ?.at(0)
-                        ?.trkseg?.at(0)
-                        ?.trkpt?.at(0)?.$.lon;
+                // A crop, reverse or deleted leg moves the start of the route.
+                const startPoint = valhallaStore.route.flatten().at(0);
+                if (startPoint) {
+                    form.lat = startPoint.$.lat;
+                    form.lon = startPoint.$.lon;
                 }
 
                 if (page.params.id === "new" && !savedAtLeastOnce) {
@@ -344,10 +381,10 @@
                         photoFiles,
                         gpxFile,
                     );
-                    createdTrail.completed_at = completionDateValue(
-                        createdTrail.completed_at,
-                    );
-                    setFields(createdTrail);
+                    setFields({
+                        ...copyTrailEditorValues(createdTrail),
+                        completed_at: completionDateValue(createdTrail.completed_at),
+                    });
                     trail.set(createdTrail);
                 } else {
                     const updatedTrail = await trails_update(
@@ -356,14 +393,16 @@
                         photoFiles,
                         gpxFile,
                     );
-                    updatedTrail.completed_at = completionDateValue(
-                        updatedTrail.completed_at,
-                    );
-                    setFields(updatedTrail);
+                    setFields({
+                        ...copyTrailEditorValues(updatedTrail),
+                        completed_at: completionDateValue(updatedTrail.completed_at),
+                    });
                 }
                 photoFiles = [];
 
                 savedAtLeastOnce = true;
+                savedPublic = !!form.public;
+                startPublic = !!form.public;
                 show_toast({
                     type: "success",
                     icon: "check",
@@ -398,6 +437,24 @@
         setFields("category", selection.category);
         setFields("subcategory", selection.subcategory);
     }
+
+    function usesAutomaticDifficulty() {
+        return isNewTrail && !savedAtLeastOnce && !data.duplicateOptions && !difficultyEdited;
+    }
+
+    function setAutomaticDifficulty(difficulty: typeof manualDifficulty) {
+        if (!usesAutomaticDifficulty() || defaultDifficulty === difficulty) return;
+        defaultDifficulty = difficulty;
+        setFields("difficulty", difficulty);
+    }
+
+    onMount(() => {
+        if (!isNewTrail || data.duplicateOptions) return;
+        // Remember an explicit grade change, even if the user later picks Easy again.
+        return formData.subscribe(({ difficulty }) => {
+            if ((difficulty ?? "") !== defaultDifficulty) difficultyEdited = true;
+        });
+    });
 
     onMount(async () => {
         clearAnchors();
@@ -484,8 +541,17 @@
                 setFields("duration", parseResult.trail.duration);
                 setFields("elevation_gain", parseResult.trail.elevation_gain);
                 setFields("elevation_loss", parseResult.trail.elevation_loss);
+                // The web computes no moving time, so a recording's value
+                // would otherwise outlive its replaced track; see
+                // updateTrailWithRouteData for why it is 0, not undefined.
+                setFields("moving_duration", 0);
             } else {
-                setFields(parseResult.trail);
+                const useFileDefault = usesAutomaticDifficulty();
+                if (useFileDefault) defaultDifficulty = parseResult.trail.difficulty ?? "";
+                setFields({
+                    ...copyTrailEditorValues(parseResult.trail),
+                    difficulty: useFileDefault ? defaultDifficulty : $formData.difficulty,
+                });
             }
             $formData.id = prevId ?? cryptoRandomString({ length: 15 });
             $formData.expand!.gpx_data = gpxData;
@@ -559,6 +625,8 @@
         for (let i = 0; i < segments.length; i++) {
             const segment = segments[i];
             const points = segment.trkpt ?? [];
+
+            if (points.length === 0) continue;
 
             if (points.length > 0) {
                 addAnchor(
@@ -1445,6 +1513,17 @@
     function resetTrail() {
         resetRoute();
 
+        // Discarding the imported track restores the manual default. Tie that
+        // change to this reset so an undo can restore the import default.
+        const previousDefault = defaultDifficulty;
+        setAutomaticDifficulty(manualDifficulty);
+        const entry = valhallaStore.undoStack.at(-1);
+        if (entry && previousDefault !== defaultDifficulty) {
+            importDifficultyBeforeReset.set(entry, previousDefault);
+        }
+
+        // No explicit preview reset needed: updateTrailWithRouteData() is the
+        // single invalidation point and every route mutation funnels through it.
         updateTrailWithRouteData();
     }
 
@@ -1468,22 +1547,82 @@
     async function recalculateElevationData() {
         await recalculateHeight();
 
-        updateTrailWithRouteData();
+        // New heights do not change how long the track took.
+        updateTrailWithRouteData($formData.moving_duration ?? 0);
     }
 
+    // Sole entry point for the crop panel's open/closed state. Marker
+    // visibility is NOT set here — it is derived by the $effect below, so
+    // that opening the panel and the slider's first synchronous update
+    // cannot fight over it (whichever ran last used to win).
+    //
+    // Closing simply discards the preview. There is deliberately no "restore
+    // totals" step: the preview never touched $formData, so there is nothing
+    // to restore. The previous implementation recomputed from
+    // valhallaStore.route here, which silently overwrote hand-entered
+    // distance/duration/elevation values — with zeros when no route existed.
     function toggleCropMarkers(active: boolean) {
-        if (active) {
-            cropStartMarker?.setOpacity("1");
-            cropEndMarker?.setOpacity("1");
-        } else {
-            cropStartMarker?.setOpacity("0");
-            cropEndMarker?.setOpacity("0");
-
-            updateTotals(valhallaStore.route);
+        cropPanelOpen = active;
+        if (!active) {
+            cropPreview = null;
         }
     }
 
+    // Single writer for crop marker visibility. Derived from panel state and
+    // whether an actual preview resolved, so ordering between the panel
+    // transition and DoubleSlider's mount-time update event is irrelevant.
+    $effect(() => {
+        const opacity = cropPanelOpen && cropPreview !== null ? "1" : "0";
+        cropStartMarker?.setOpacity(opacity);
+        cropEndMarker?.setOpacity(opacity);
+    });
+
     function updateCropMarkers(range: [start: number, end: number]) {
+        const [start, end] = range;
+
+        const flatRoute = valhallaStore.route.flatten();
+
+        // features.distance is the smoothed total while
+        // cumulativeRoute accumulates raw per-point hops. getCoordinateAtDistance()
+        // interpolates between adjacent entries of the raw array, so its
+        // percentage basis must be that array's own total (rawRouteTotal) or the
+        // crop pins drift off the polyline — the drift grows with GPS jitter.
+        const cumulativeRoute = valhallaStore.route.features.cumulativeDistance;
+        const rawRouteTotal = cumulativeRoute[cumulativeRoute.length - 1];
+
+        // features is a cache refreshed by getTotals(); flatten() is live. If a
+        // mutation ever leaves the two out of step, cumulativeRoute describes
+        // different geometry than flatRoute and every interpolated index lands
+        // on the wrong point. Treat that as no basis rather than silently
+        // placing pins somewhere plausible-looking but wrong.
+        const basisMatchesRoute = cumulativeRoute.length === flatRoute.length;
+
+        if (!basisMatchesRoute || !hasCropInterpolationBasis(cumulativeRoute)) {
+            // No usable interpolation basis (empty, too short, fully
+            // degenerate/coincident-point, or a stale cache);
+            // getCoordinateAtDistance() would otherwise produce NaN coordinates
+            // that MapLibre's setLngLat rejects at runtime. Dropping the preview
+            // hides the markers via the visibility $effect.
+            cropPreview = null;
+            return;
+        }
+
+        const targetStartDistance = rawRouteTotal * (start / 100);
+        const [startLon, startLat, startIndex] = getCoordinateAtDistance(
+            flatRoute,
+            cumulativeRoute,
+            targetStartDistance,
+        );
+
+        const targetEndDistance = rawRouteTotal * (end / 100);
+        const [endLon, endLat, endIndex] = getCoordinateAtDistance(
+            flatRoute,
+            cumulativeRoute,
+            targetEndDistance,
+        );
+
+        // Created only once a real coordinate exists, so there is no window in
+        // which two pins sit at 0N 0E waiting to be hidden.
         if (!cropStartMarker || !cropEndMarker) {
             cropStartMarker = new FontawesomeMarker(
                 {
@@ -1510,85 +1649,59 @@
                 {},
             );
 
-            cropStartMarker.setLngLat([0, 0]).addTo(map!);
-            cropEndMarker.setLngLat([0, 0]).addTo(map!);
+            cropStartMarker.setOpacity("0").setLngLat([startLon, startLat]).addTo(map!);
+            cropEndMarker.setOpacity("0").setLngLat([endLon, endLat]).addTo(map!);
         }
-        const [start, end] = range;
-
-        const flatRoute = valhallaStore.route.flatten();
-
-        const targetStartDistance =
-            valhallaStore.route.features.distance * (start / 100);
-        const [startLon, startLat, startIndex] = getCoordinateAtDistance(
-            flatRoute,
-            valhallaStore.route.features.cumulativeDistance,
-            targetStartDistance,
-        );
-
-        const targetEndDistance =
-            valhallaStore.route.features.distance * (end / 100);
-        const [endLon, endLat, endIndex] = getCoordinateAtDistance(
-            flatRoute,
-            valhallaStore.route.features.cumulativeDistance,
-            targetEndDistance,
-        );
 
         cropStartMarker.setLngLat([startLon, startLat]);
         cropEndMarker.setLngLat([endLon, endLat]);
 
-        croppedGPX = cropGPX(
+        const previewGPX = cropGPX(
             flatRoute[startIndex],
             flatRoute[endIndex],
             valhallaStore.route,
         );
 
-        updateTotals(croppedGPX);
+        // Preview only — deliberately NOT written into $formData. The crop
+        // panel renders these totals; the form keeps showing the committed
+        // route's numbers until confirmCrop().
+        cropPreview = {
+            gpx: previewGPX,
+            totals: {
+                distance: previewGPX.features.distance,
+                duration:
+                    previewGPX.features.duration === undefined
+                        ? undefined
+                        : previewGPX.features.duration / 1000,
+                elevationGain: previewGPX.features.elevationGain,
+                elevationLoss: previewGPX.features.elevationLoss,
+            },
+        };
     }
 
+    // The ONLY path that promotes a crop preview into committed state. It does
+    // so indirectly: mutate the route, then let updateTrailWithRouteData()
+    // recompute $formData from it, exactly as any other route mutation does.
     function confirmCrop() {
-        if (!croppedGPX) {
+        // Hoisted locally: updateTrailWithRouteData() below (called between this and
+        // initRouteAnchors()) clears cropPreview, so re-reading the field after
+        // that call would pass null into initRouteAnchors and break the crop feature.
+        const confirmedCrop = cropPreview?.gpx;
+        if (!confirmedCrop) {
             return;
         }
-        setRoute(croppedGPX, true);
+        setRoute(confirmedCrop, true);
         clearWaypointDistances();
         updateTrailWithRouteData();
         clearAnchors();
-        initRouteAnchors(croppedGPX, true);
+        initRouteAnchors(confirmedCrop, true);
     }
 
-    function getCoordinateAtDistance(
-        points: GPXWaypoint[],
-        cumulative: number[],
-        target: number,
-    ) {
-        let low = 0,
-            high = cumulative.length - 1;
-
-        while (low < high) {
-            const mid = Math.floor((low + high) / 2);
-            if (cumulative[mid] < target) low = mid + 1;
-            else high = mid;
-        }
-
-        const i = Math.max(1, low);
-        const prevDist = cumulative[i - 1];
-        const nextDist = cumulative[i];
-        const ratio = (target - prevDist) / (nextDist - prevDist);
-
-        const prev = points[i - 1];
-        const next = points[i];
-
-        return [
-            prev.$.lon! + (next.$.lon! - prev.$.lon!) * ratio,
-            prev.$.lat! + (next.$.lat! - prev.$.lat!) * ratio,
-            i,
-        ];
-    }
-
-    function updateTrailWithRouteData() {
+    function updateTrailWithRouteData(movingDuration?: number) {
+        cropPreview = null;
         overwriteGPX = true;
         routeSegments = [...(valhallaStore.route.trk?.at(0)?.trkseg ?? [])];
-        updateTotals(valhallaStore.route);
+        updateTotals(valhallaStore.route, movingDuration);
 
         if (!$formData.id) {
             $formData.id = cryptoRandomString({ length: 15 });
@@ -1596,14 +1709,38 @@
         updateTrailOnMap();
     }
 
-    function updateTotals(gpx: GPX) {
+    // Legs that meet are stored as one marked segment, and the time between
+    // them is then measured differently. Metrics must match the stored file.
+    function storedDuration(gpx: GPX) {
+        const segmented = (gpx.trk?.at(0)?.trkseg?.length ?? 0) > 1;
+        return (segmented ? storedDurationMs(gpx) : gpx.features.duration) / 1000;
+    }
+
+    function updateTotals(gpx: GPX, movingDuration?: number) {
         const totals = gpx.features;
+        if (movingDuration === undefined) {
+            rememberMovingDuration($formData.moving_duration ?? 0);
+        }
         formData.set({
             ...$formData,
             distance: totals.distance,
-            duration: totals.duration / 1000,
+            duration: storedDuration(gpx),
             elevation_gain: totals.elevationGain,
             elevation_loss: totals.elevationLoss,
+            // This function is the single choke point for every route
+            // mutation (nudge/undo/redo/crop/reverse/reset), so it is also the
+            // one place that can guarantee a replaced track does not keep a
+            // recording's `moving_duration`, unless the caller passes the value
+            // that still applies (an undo, or new heights on the same track). Moving time describes a traversal
+            // of a specific geometry; once the geometry is replaced it
+            // describes nothing, yet `trailDisplayDuration` would keep
+            // PREFERRING it over the `duration` just recomputed above -
+            // showing the old route's moving time on the new route in every
+            // card, list item, table row and map popup. Cleared as `0`, not
+            // `undefined`: `buildFormData` skips null/undefined outright, so
+            // only an explicit `0` overwrites the stored value - and `0` is
+            // exactly what the display rule reads as "no moving time".
+            moving_duration: movingDuration ?? 0,
         });
     }
 
@@ -1969,40 +2106,35 @@
         }
 
         const photoCoords: GPXCoord[] = [];
+        let skippedPhotos = 0;
+        const reportSkippedPhotos = () => {
+            if (!skippedPhotos) return;
+            show_toast({
+                type: "warning",
+                icon: "warning",
+                text: $_("waypoint-photos-skipped-limits", { values: {
+                    n: skippedPhotos,
+                    size: MAX_PHOTO_SIZE_BYTES / (1024 * 1024),
+                    max: MAX_WAYPOINT_PHOTOS,
+                } }),
+            }, 10000);
+        };
 
         for (const [index, file] of Array.from(files).entries()) {
-            const coords = await new Promise<GPXCoord | undefined>((resolve) => {
-                EXIF.getData(file, function (p) {
-                    const lat = EXIF.getTag(p, "GPSLatitude");
-                    const latDir = EXIF.getTag(p, "GPSLatitudeRef");
-                    const lon = EXIF.getTag(p, "GPSLongitude");
-                    const lonDir = EXIF.getTag(p, "GPSLongitudeRef");
-
-                    if (lat && lon) {
-                        resolve({
-                            id: index.toString(),
-                            latitude: convertDMSToDD(lat, latDir),
-                            longitude: convertDMSToDD(lon, lonDir),
-                            time:
-                                convertGPSTimestampToDate(
-                                    EXIF.getTag(p, "GPSDateStamp"),
-                                    EXIF.getTag(p, "GPSTimeStamp"),
-                                ) ??
-                                convertDateTimeOriginalToDate(
-                                    EXIF.getTag(p, "DateTimeOriginal"),
-                                    // some devices only write the offset of
-                                    // the other timestamps, all in one zone
-                                    EXIF.getTag(p, "OffsetTimeOriginal") ??
-                                        EXIF.getTag(p, "OffsetTime") ??
-                                        EXIF.getTag(p, "OffsetTimeDigitized"),
-                                ),
-                            file,
-                        });
-                    } else {
-                        resolve(undefined);
-                    }
-                });
-            });
+            if (file.size > MAX_PHOTO_SIZE_BYTES) {
+                skippedPhotos++;
+                continue;
+            }
+            const { coordinates, fileType } = await extractDevicePhotoExif(file);
+            // These EXIF-bearing formats are accepted by waypoints.photos.
+            const supported = ["jpeg", "png", "webp"].includes(fileType ?? "");
+            const coords: GPXCoord | undefined = coordinates && supported ? {
+                id: index.toString(),
+                latitude: coordinates.lat,
+                longitude: coordinates.lon,
+                time: coordinates.time,
+                file,
+            } : undefined;
 
             if (!coords) {
                 show_toast(
@@ -2019,6 +2151,11 @@
             photoCoords.push(coords);
         }
 
+        if (!photoCoords.length) {
+            reportSkippedPhotos();
+            return;
+        }
+
         let clusterResponse: WaypointPhotoClusterResponse;
         try {
             clusterResponse = await clusterWaypointPhotos({
@@ -2032,6 +2169,7 @@
                 waypoints: getExistingWaypointClusterInputs(),
             });
         } catch (e) {
+            reportSkippedPhotos();
             show_toast(
                 {
                     type: "error",
@@ -2049,29 +2187,27 @@
             const clusterPhotos = cluster.photos
                 .map((id) => photoMap.get(id))
                 .filter((coords): coords is GPXCoord => coords != null);
-            const photos = clusterPhotos.map((coords) => coords.file);
+            const existingWaypoint = cluster.waypoint
+                ? $formData.expand?.waypoints_via_trail?.find((wp) => wp.id === cluster.waypoint)
+                : undefined;
+            const existingWaypointPhotos = (existingWaypoint as Waypoint | undefined)?._photos ?? [];
+            const remaining = Math.max(0, MAX_WAYPOINT_PHOTOS -
+                (existingWaypoint?.photos?.length ?? 0) - existingWaypointPhotos.length);
+            const assignedPhotos = clusterPhotos.slice(0, remaining);
+            skippedPhotos += clusterPhotos.length - assignedPhotos.length;
+            const photos = assignedPhotos.map((coords) => coords.file);
 
             if (!photos.length) {
                 continue;
             }
 
-            if (cluster.waypoint) {
-                const existingWaypoint =
-                    $formData.expand?.waypoints_via_trail?.find(
-                        (wp) => wp.id === cluster.waypoint,
-                    );
-
-                if (existingWaypoint) {
-                    const existingWaypointPhotos =
-                        (existingWaypoint as Waypoint)._photos ?? [];
-
-                    commitWaypoint({
-                        ...existingWaypoint,
-                        photos: existingWaypoint.photos ?? [],
-                        _photos: [...existingWaypointPhotos, ...photos],
-                    } as Waypoint);
-                    continue;
-                }
+            if (existingWaypoint) {
+                commitWaypoint({
+                    ...existingWaypoint,
+                    photos: existingWaypoint.photos ?? [],
+                    _photos: [...existingWaypointPhotos, ...photos],
+                } as Waypoint);
+                continue;
             }
 
             const wp: Waypoint = new Waypoint(
@@ -2082,13 +2218,18 @@
                 },
             );
             wp._photos = photos;
-            wp._time = clusterPhotos.find((coords) => coords.time)?.time;
+            wp._time = assignedPhotos.find((coords) => coords.time)?.time;
             commitWaypoint(wp);
         }
+        reportSkippedPhotos();
     }
 
     function undoRouteEdit() {
         const entry = undo();
+        const importDefault = entry && importDifficultyBeforeReset.get(entry);
+        if (importDefault !== undefined) {
+            setAutomaticDifficulty(importDefault);
+        }
         if (entry?.reversesRoute) {
             mirrorWaypointDistances();
         }
@@ -2099,11 +2240,16 @@
             clearAnchors();
             initRouteAnchors(valhallaStore.route, true);
         }
-        updateTrailWithRouteData();
+        updateTrailWithRouteData(
+            entry?.movingDurationBefore ?? $formData.moving_duration ?? 0,
+        );
     }
 
     function redoRouteEdit() {
         const entry = redo();
+        if (entry && importDifficultyBeforeReset.has(entry)) {
+            setAutomaticDifficulty(manualDifficulty);
+        }
         if (entry?.reversesRoute) {
             mirrorWaypointDistances();
         }
@@ -2115,10 +2261,6 @@
             initRouteAnchors(valhallaStore.route, true);
         }
         updateTrailWithRouteData();
-    }
-
-    function completionDateValue(value?: string): string | undefined {
-        return value?.substring(0, 10) || undefined;
     }
 
     function ensureCompletedAt(defaultDate?: string) {
@@ -2227,8 +2369,8 @@
                         ? $_("stop-editing")
                         : $_("edit-route")
                     : drawingActive
-                        ? $_("stop-drawing")
-                        : $_("draw-a-route")}</button
+                      ? $_("stop-drawing")
+                      : $_("draw-a-route")}</button
             >
         {/if}
         {#if drawingActive && valhallaStore.anchors.length}
@@ -2242,23 +2384,19 @@
             ></TrailAnchorList>
         {/if}
         {#if !drawingActive && (isNewTrail || replacingRoute)}
-        <div class="flex gap-3 items-center w-full">
-            <hr class="basis-full border-input-border" />
-            <span class="text-gray-500 uppercase">{$_("or")}</span>
-            <hr class="basis-full border-input-border" />
-        </div>
-        <Button
-            primary={true}
-            type="button"
-            onclick={openFileBrowser}
-            >{$formData.expand?.gpx_data
-                ? $_("upload-new-file")
-                : $_("upload-file")}</Button
-        >
+            <div class="flex gap-4 items-center w-full">
+                <hr class="basis-full border-input-border" />
+                <span class="text-gray-500 uppercase">{$_("or")}</span>
+                <hr class="basis-full border-input-border" />
+            </div>
+            <Button primary={true} type="button" onclick={openFileBrowser}
+                >{$formData.expand?.gpx_data
+                    ? $_("upload-new-file")
+                    : $_("upload-file")}</Button
+            >
         {/if}
         <input
             type="file"
-            name="gpx"
             id="fileInput"
             accept=".gpx,.GPX,.tcx,.TCX,.kml,.KML,.kmz,.KMZ,.fit,.FIT"
             style="display: none;"
@@ -2343,8 +2481,8 @@
                     >
                     <input
                         type="hidden"
-                        name="elevation_gain"
-                        value={$formData.elevation_gain}
+                        name="elevation_loss"
+                        value={$formData.elevation_loss}
                     />
                 </div>
             {/if}
@@ -2371,11 +2509,16 @@
             multiple
             chips
         ></Combobox>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 gap-y-4">
+            <!-- Felte owns the value and writes it from the native change event. -->
             <Select
+                id="difficulty"
                 name="difficulty"
                 label={$_("difficulty")}
+                error={$errors.difficulty}
+                bind:value={() => $formData.difficulty ?? "", () => {}}
                 items={[
+                    { text: $_("no-difficulty"), value: "" },
                     { text: $_("easy"), value: "easy" },
                     { text: $_("moderate"), value: "moderate" },
                     { text: $_("difficult"), value: "difficult" },
@@ -2409,6 +2552,11 @@
             label={$formData.public ? $_("public") : $_("private")}
             icon={$formData.public ? "globe" : "lock"}
         ></Toggle>
+        {#if $formData.public && !startPublic}
+            <p class="text-sm text-gray-500">{$_("public-federation-hint")}</p>
+        {:else if !$formData.public && savedPublic}
+            <p class="text-sm text-gray-500">{$_("private-federation-hint")}</p>
+        {/if}
         <hr class="border-separator" />
         <h3 class="text-xl font-semibold">
             {$_("waypoints", { values: { n: 2 } })}
@@ -2543,6 +2691,7 @@
                     onCropToggle={toggleCropMarkers}
                     onCrop={confirmCrop}
                     onUpdateCropRange={updateCropMarkers}
+                    cropPreviewTotals={cropPreview?.totals ?? null}
                     onRecalculateElevationData={recalculateElevationData}
                     onUndo={undoRouteEdit}
                     onRedo={redoRouteEdit}
@@ -2568,7 +2717,6 @@
                 oncontextmenu={(target) => handleMapContextMenu(target)}
                 onsegmentclick={(data) => handleSegmentClick(data)}
                 onsegmentdragend={(data) => handleSegmentDragEnd(data)}
-                mapOptions={{ canvasContextAttributes: { preserveDrawingBuffer: true } }}
                 {buildPoiAnchorAction}
             ></MapWithElevationMaplibre>
         </div>

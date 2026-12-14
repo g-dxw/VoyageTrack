@@ -7,6 +7,8 @@ export function translateValidationError(error: string | string[] | null | undef
 
     const simple: Record<string, string> = {
         Required: "required",
+        "Invalid email address": "not-a-valid-email-address",
+        "Invalid URL": "not-a-valid-url",
         "Invalid email": "not-a-valid-email-address",
         "Invalid url": "not-a-valid-url",
         "Invalid date": "invalid-date",
@@ -15,6 +17,19 @@ export function translateValidationError(error: string | string[] | null | undef
         Invalid: "validation-invalid-value",
     };
     if (Object.hasOwn(simple, message)) return translate(simple[message]);
+
+    if (/^Invalid input: expected .+, received undefined$/.test(message)) return translate("required");
+    if (/^Invalid input: expected number, received /.test(message)) return translate("validation-invalid-number");
+    if (/^Invalid input: expected |^Invalid option: /.test(message)) return translate("validation-invalid-value");
+
+    const range = /^Too (?:small|big): expected (string|number) to (?:have |be )([<>]=?)(-?\d+(?:\.\d+)?)(?: characters)?$/.exec(message);
+    if (range) {
+        const min = range[2].startsWith(">");
+        const key = range[1] === "string"
+            ? (min ? "must-be-at-least-n-characters-long" : "must-be-at-most-n-characters-long")
+            : `validation-number-${min ? "min" : "max"}-${range[2].endsWith("=") ? "inclusive" : "exclusive"}`;
+        return translate(key, { values: { n: Number(range[3]) } });
+    }
 
     const length = /^String must contain (at least|at most|exactly) (\d+) character\(s\)$/.exec(message);
     if (length) {

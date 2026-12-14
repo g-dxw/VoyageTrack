@@ -1,6 +1,6 @@
 <script lang="ts">
     import { _ } from "svelte-i18n";
-    import { translateValidationError } from "$lib/util/validation_i18n";
+    import { translateValidationError } from "#lib/util/validation_i18n.ts";
     import type { ChangeEventHandler } from "svelte/elements";
 
     interface Props {

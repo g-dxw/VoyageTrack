@@ -1,9 +1,9 @@
 <script lang="ts">
-    import emptyStateTrailDark from "$lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
-    import emptyStateTrailLight from "$lib/assets/svgs/empty_states/empty_state_trail_light.svg";
-    import type { FeaturedTrail } from "$lib/models/featured_trail";
-    import { getFileURL, isVideoURL } from "$lib/util/file_util";
-    import { formatDistance, formatElevation } from "$lib/util/format_util";
+    import emptyStateTrailDark from "#lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
+    import emptyStateTrailLight from "#lib/assets/svgs/empty_states/empty_state_trail_light.svg";
+    import type { FeaturedTrail } from "#lib/models/featured_trail.ts";
+    import { getFileURL, isVideoURL } from "#lib/util/file_util.ts";
+    import { formatDistance, formatElevation } from "#lib/util/format_util.ts";
     import { _, locale } from "svelte-i18n";
 
     let { featured }: { featured: FeaturedTrail } = $props();

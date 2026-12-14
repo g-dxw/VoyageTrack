@@ -7,9 +7,10 @@
 
 <script lang="ts">
     import { _ } from "svelte-i18n";
-    import { translateValidationError } from "$lib/util/validation_i18n";
+    import { translateValidationError } from "#lib/util/validation_i18n.ts";
 
     interface Props {
+        id?: string;
         name?: string;
         items?: SelectItem[];
         value?: any;
@@ -21,6 +22,7 @@
     }
 
     let {
+        id,
         name = "",
         items = [],
         value = $bindable(items.at(0)?.value ?? ""),

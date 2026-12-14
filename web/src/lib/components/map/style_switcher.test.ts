@@ -1,7 +1,7 @@
 import { render } from "svelte/server";
 import { addMessages, init } from "svelte-i18n";
 import { beforeAll, describe, expect, it } from "vitest";
-import { defaultMapState } from "$lib/vendor/maplibre-layer-manager/layers";
+import { defaultMapState } from "#lib/vendor/maplibre-layer-manager/layers.ts";
 import StyleSwitcher from "./style_switcher.svelte";
 
 beforeAll(() => {
