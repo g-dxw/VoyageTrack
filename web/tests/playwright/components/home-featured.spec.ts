@@ -105,7 +105,6 @@ for (const mobile of [false, true]) {
         expect(await cards.nth(1).evaluate(element => getComputedStyle(element).outlineStyle)).toBe("solid");
         await expect(cards.locator("button, input, a")).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        await page.screenshot({ path: `test-results/home-featured-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
         if (mobile) await page.getByRole("button", { name: "展开或收起导航", exact: true }).click();
         await page.getByRole("button", { name: "切换主题", exact: true }).click();
         if (mobile) await page.getByRole("button", { name: "关闭", exact: true }).click();
@@ -113,7 +112,6 @@ for (const mobile of [false, true]) {
         await expect(cards.first().locator(".featured-fallback-dark")).toBeVisible();
         await expect(cards.first().locator(".featured-fallback-light")).not.toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        if (!mobile) await page.screenshot({ path: "test-results/home-featured-dark.png", fullPage: true });
         await page.getByRole("combobox", { name: "语言", exact: true }).selectOption("en");
         await expect(page.locator(".hero h1")).toHaveText("Keep the trail. Share the journey.");
         await expect(cards.first()).toContainText("A test route with a ridge view.");

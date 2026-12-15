@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { readFile } from "node:fs/promises";
 import { expect, test } from '../fixtures';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
@@ -12,7 +13,7 @@ const source = `
     <Settings {plugin} {instance} onsave={save} />
 `;
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test(`saving settings during a sync keeps OAuth connected (${dev ? 'development' : 'production'})`, async ({ page }) => {
         const bundle = await buildTrailModalFixture(dev, source);
         await mountTrailModalFixture(page, bundle);

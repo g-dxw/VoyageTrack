@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Page } from '@playwright/test';
 import { buildTrailResultControlsFixture, mountTrailResultControlsFixture } from './trail-result-controls-fixture';
 
@@ -5,7 +6,7 @@ const sortButton = (page: Page) => page.getByRole('button', { name: /^sort: / })
 const viewButton = (page: Page) => page.getByRole('button', { name: /^trail-results-view: / });
 const snapshot = (page: Page) => page.evaluate(() => (window as any).resultSnapshot);
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`compact trail results in ${dev ? 'development' : 'production'}`, () => {
         let bundle: string;
         let errors: string[];

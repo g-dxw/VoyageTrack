@@ -23,7 +23,6 @@ for (const mobile of [false, true]) {
         const search = page.locator('input[name="q"]');
         expect((await search.boundingBox())?.height).toBe(mobile ? 52 : 48);
         if (mobile) expect((await page.locator("footer").boundingBox())?.height).toBeLessThan(380);
-        await page.screenshot({ path: `test-results/density-home-${device}.png` });
 
         for (const route of ["/login", "/register"]) {
             await page.goto(route);
@@ -35,7 +34,6 @@ for (const mobile of [false, true]) {
             expect(username?.height).toBeLessThanOrEqual(mobile ? 46 : 38);
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         }
-        await page.screenshot({ path: `test-results/density-register-${device}.png` });
         for (const route of ["/trails", "/lists", "/map"]) {
             await page.goto(route);
             await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
@@ -45,7 +43,6 @@ for (const mobile of [false, true]) {
         const map = await page.locator("#trail-map").boundingBox();
         expect(map!.y).toBeGreaterThanOrEqual(mobile ? 72 : 80);
         expect(map!.y + map!.height).toBeLessThanOrEqual(mobile ? 812 : 720);
-        await page.screenshot({ path: `test-results/density-map-${device}.png` });
     });
 
     test(`${device} signed-in settings are reachable without a navigation wall`, async ({ page, context }) => {
@@ -83,7 +80,6 @@ for (const mobile of [false, true]) {
                 metrics.push({ route, contentTop: bounds!.y, contentHeight: bounds!.height });
                 expect(bounds!.y).toBeLessThan(mobile ? 240 : 130);
                 expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-                if (route === "language") await page.screenshot({ path: `test-results/density-settings-${device}.png` });
             }
             console.log(`density-${device}: ${JSON.stringify(metrics)}`);
             if (mobile) {
@@ -106,7 +102,6 @@ for (const mobile of [false, true]) {
             await expect(page.getByTestId("operations-editor")).toBeVisible();
             await expect(page.getByRole("heading", { name: "编辑轨迹介绍", exact: true })).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-            await page.screenshot({ path: `test-results/density-editor-${device}.png`, fullPage: true });
             expect(settingsWrites).toEqual([]);
         } finally {
             await page.goto("about:blank");

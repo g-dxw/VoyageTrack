@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Page } from '../fixtures';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
 
@@ -12,7 +13,7 @@ async function openSecond(page: Page, kind: string) {
     return dialog;
 }
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(dev ? 'development' : 'production', () => {
         let bundle: string;
         const runtimeErrors: string[] = [];

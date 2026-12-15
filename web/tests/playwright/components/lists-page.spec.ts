@@ -1,7 +1,8 @@
+import { componentDevModes } from './build-modes';
 import { expect, test } from '@playwright/test';
 import { buildListsPageFixture, mountListsPageFixture } from './lists-page-fixture';
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`list page in ${dev ? 'development' : 'production'}`, () => {
         let bundle: string;
         test.beforeAll(async () => { bundle = await buildListsPageFixture(dev); });

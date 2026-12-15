@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Page } from '../fixtures';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
 
@@ -24,7 +25,7 @@ const reset = (page: Page) => page.getByRole('button', { name: 'trail-search-res
 const toggle = (page: Page) => page.locator('.search-heading button[aria-expanded]');
 const filter = async (page: Page) => JSON.parse((await page.getByTestId('filter').textContent())!);
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`list search in ${dev ? 'development' : 'production'}`, () => {
         let bundle: string;
         test.beforeAll(async () => { bundle = await buildTrailModalFixture(dev, source); });

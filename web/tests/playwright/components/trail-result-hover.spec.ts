@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Locator } from '@playwright/test';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
 
@@ -49,7 +50,7 @@ async function expectResting(result: Locator, display: string) {
     else await expect(result.locator('li')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 }
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`result hover in ${dev ? 'development' : 'production'}`, () => {
         let bundle: string;
         test.beforeAll(async () => { bundle = await buildTrailModalFixture(dev, source); });

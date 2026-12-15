@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Page } from '@playwright/test';
 import { buildTrailSearchFixture, mountTrailSearchFixture } from './trail-search-fixture';
 import { trailSearchFilters, type TrailSearchFilterSections } from '../../../src/lib/models/trail_search_settings';
@@ -18,7 +19,7 @@ async function emulateMacPointerFocus(page: Page) {
     });
 }
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`trail search in ${dev ? 'development' : 'production'}`, () => {
         let bundle: string;
         let errors: string[];

@@ -14,7 +14,7 @@ const base = fixture.baseURL;
 const pb = fixture.pocketbaseURL;
 const catalog = JSON.parse(await readFile(new URL('../../src/lib/i18n/locales/zh.json', import.meta.url), 'utf8'));
 const t = key => catalog[key] ?? key;
-const output = resolve(dirname(file), 'screenshots');
+const output = process.env.CI ? resolve('test-results/operations') : resolve(dirname(file), 'screenshots');
 await mkdir(output, { recursive:true });
 const checks = [];
 function pass(name) { checks.push(name); console.log(`PASS ${name}`); }
@@ -76,7 +76,9 @@ async function shot(page,name) {
     await expect(maps.nth(i)).toHaveAttribute('data-map-state','ready',{timeout:30000});
   }
   await page.evaluate(()=>scrollTo(0,0));
-  await page.screenshot({path:resolve(output,`${name}.png`),fullPage:true});
+  if (!process.env.CI || name.endsWith('-failure')) {
+    await page.screenshot({path:resolve(output,`${name}.png`),fullPage:true});
+  }
 }
 async function clickAndWait(page,name,suffix,method='POST',expectedStatus=200) {
   const result=page.waitForResponse(r=>r.url().endsWith(suffix) && r.request().method()===method);
@@ -256,8 +258,8 @@ try {
   await op.goto(base+'/operations');
   await shot(op,'operations-list-desktop');
   expect(errors).toEqual([]);
-  await writeFile(resolve(dirname(file),'acceptance-results.json'),JSON.stringify({checks,screenshots:output,consoleErrors:errors},null,2));
-  console.log(`Complete: ${checks.length} end-to-end groups passed; screenshots saved.`);
+  await writeFile(resolve(dirname(file),'acceptance-results.json'),JSON.stringify({checks,screenshots:process.env.CI ? null : output,consoleErrors:errors},null,2));
+  console.log(`Complete: ${checks.length} end-to-end groups passed.`);
 } catch (error) {
   for (const [role,page] of Object.entries(pages)) await shot(page,`${role}-failure`).catch(()=>{});
   console.log('Runtime errors:', errors);

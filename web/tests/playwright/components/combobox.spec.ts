@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test } from '../fixtures';
 import { buildTrailModalFixture } from './trail-modal-fixture';
 
@@ -17,7 +18,7 @@ const source = `
     </section>
 `;
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(dev ? 'combobox development' : 'combobox production', () => {
         let bundle: string;
         test.beforeAll(async () => { bundle = await buildTrailModalFixture(dev, source); });

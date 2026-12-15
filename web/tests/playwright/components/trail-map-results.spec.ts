@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { discardHiddenScrollPosition } from './map-scroll-fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { mapResultStubs as stubs } from './trail-map-results-fixture';
@@ -97,7 +98,7 @@ async function returnToMap(page: Page) {
     await expect.poll(() => eventCount(page)).toBeGreaterThan(before);
 }
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`map camera in ${dev ? 'development' : 'production'}`, () => {
         let bundle: string;
         test.beforeAll(async () => { bundle = await buildTrailModalFixture(dev, fixtureSource, stubs); });

@@ -106,7 +106,6 @@ for (const mobile of [false, true]) {
                 });
                 expect(contrast).toBeGreaterThanOrEqual(4.5);
             }
-            await page.screenshot({ path: `test-results/user-center-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
         } finally { await page.goto("about:blank"); await fixtureCleanup(admin, users); }
     });
 }

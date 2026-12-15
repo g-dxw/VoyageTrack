@@ -20,12 +20,20 @@ branch deletion. The `check-source` job accepts only the repository's own
 ## Fast development and full release checks
 
 - With `web` dependencies installed, run `make web-quick` for type checks and
-  unit tests without Docker. `make web-test` still runs the full local suite
-  against a disposable test stack. A `dev` push checks OpenAPI and runs
-  `web-quick`; it does not produce the protected `test` check.
-- Every PR and `main` push builds both test images once, in parallel. Four
-  Playwright shards load those same images into separate runners and databases.
-  The publication acceptance flow runs once. `test` requires all groups.
+  unit tests without Docker. Against a disposable test stack, `make web-test`
+  runs every browser scenario with production component builds. Use
+  `WANDERER_TEST_BOTH_BUILDS=true make web-test` to repeat the component
+  fixtures with Svelte development diagnostics as well.
+- `.github/workflows/dev.yml` selects checks from the complete diff. Docs skip
+  Go and Web. Ordinary UI changes run OpenAPI, types and unit tests. Backend
+  changes run formatting and vet; plugins and deployment contracts are separate.
+  PRs into `dev` also run the relevant Go suites or plugin builds. Integration
+  changes (e.g. API routes, migrations, browser tests) run the browser stack on
+  those PRs. Shared CI changes and unrecognized paths select all areas.
+- PRs into `main` and `main` pushes always run both workflows directly. Full
+  Web runs build both images once and use four isolated databases: three for
+  components and one for the signed-in suite. Publication acceptance runs once.
+  The protected `test` check requires every group.
 - The release build can reuse the exact `main` build inputs from Actions and
   the previous production images' inline cache. The Node base is digest-pinned
   in `web/Dockerfile`; review updates alongside the existing Docker Dependabot
