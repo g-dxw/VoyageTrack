@@ -1,21 +1,7 @@
-<!-- TRELLIS:START -->
-# Trellis Instructions
+# VoyageTrack
 
-These instructions are for AI assistants working in this project.
-
-This project is managed by Trellis. The working knowledge you need lives under `.trellis/`:
-
-- `.trellis/workflow.md` — development phases, when to create tasks, skill routing
-- `.trellis/spec/` — package- and layer-scoped coding guidelines (read before writing code in a given layer)
-- `.trellis/workspace/` — per-developer journals and session traces
-- `.trellis/tasks/` — active and archived tasks (PRDs, research, jsonl context)
-
-If a Trellis command is available on your platform (e.g. `/trellis:finish-work`, `/trellis:continue`), prefer it over manual steps. Not every platform exposes every command.
-
-If you're using Codex or another agent-capable tool, additional project-scoped helpers may live in:
-- `.agents/skills/` — reusable Trellis skills
-- `.codex/agents/` — optional custom subagents
-
-Managed by Trellis. Edits outside this block are preserved; edits inside may be overwritten by a future `trellis update`.
-
-<!-- TRELLIS:END -->
+- 默认用简短中文，先说结果。进度只说新发现、阻塞或需要决定的事，常规命令和日志不逐条复述。用户要求细节时再展开。
+- 后端 `db/`（Go / PocketBase），网页 `web/`（SvelteKit），移动端 `app/`（Flutter）。
+- 项目规范、需求、设计决策及历史记录保存在 `project-notes/`。
+- 保留已有未提交工作，按改动范围做检查。验证结果合并说明，失败和未验证的关键项要说清。
+- `project-notes/tasks/` 中的旧阶段、审批与任务命令仅作历史资料，不作为当前工作流程。

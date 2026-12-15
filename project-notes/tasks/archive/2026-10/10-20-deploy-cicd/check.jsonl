@@ -1,0 +1,6 @@
+{"file":"project-notes/development/backend/activitypub-proxy-secret.md","reason":"Verify both services share a required private proxy secret."}
+{"file":"project-notes/development/backend/quality-guidelines.md","reason":"Run backend formatting, vet, tests, and secret review."}
+{"file":"project-notes/development/frontend/quality-guidelines.md","reason":"Run Svelte checks, tests, build, and browser-relevant validation."}
+{"file":"project-notes/development/plugins/index.md","reason":"Verify plugin modules and WASM packaging remain green."}
+{"file":"project-notes/development/docs/index.md","reason":"Verify operator docs and examples contain no credentials."}
+{"file":"project-notes/tasks/10-20-deploy-cicd/research/deployment-baseline.md","reason":"Compare final GitHub/server/public state to the recorded baseline."}
