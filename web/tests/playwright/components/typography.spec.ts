@@ -33,7 +33,6 @@ test("uses a compact desktop type scale without shrinking controls or rem geomet
     expect(fieldBounds?.height).toBe(48);
     expect(Math.abs((fieldBounds!.y + fieldBounds!.height / 2) - (iconBounds!.y + iconBounds!.height / 2))).toBeLessThan(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: "test-results/typography-desktop.png" });
 
     await page.goto("/login");
     expect(await fontSize(page.getByRole("heading", { level: 1, name: "登录", exact: true }))).toBe(22);
@@ -55,7 +54,6 @@ test("preserves readable mobile text and inputs with a smaller hero", async ({ p
     expect(await fontSize(page.locator('input[name="q"]'))).toBeGreaterThanOrEqual(16);
     expect((await language.boundingBox())?.height).toBe(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: "test-results/typography-mobile.png" });
 
     await page.goto("/login");
     expect(await fontSize(page.locator('input[type="password"]').first())).toBeGreaterThanOrEqual(16);

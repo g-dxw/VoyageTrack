@@ -241,7 +241,6 @@ test("an editor publishes an ordered bilingual selection and private routes disa
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await expect(page.getByTestId("featured-selected-item").locator("h3")).toHaveText([fixture.second.name, fixture.first.name]);
     await expect(selected(page, fixture.first.id).getByLabel("英文推荐理由（可选）", { exact: true })).toHaveValue("A public ridge route created for automated acceptance.");
-    await page.screenshot({ path: "test-results/homepage-admin-desktop.png", fullPage: true });
     const publicContext = await browser.newContext({ baseURL, reducedMotion: "reduce" });
     try {
         await publicContext.addCookies([{ name: "wanderer_locale", value: "zh", url: baseURL }]);
@@ -365,8 +364,6 @@ test("mobile English dark mode keeps failed and conflicting drafts until an expl
     expect(empty.ok()).toBe(true);
     expect(await empty.json()).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: "test-results/homepage-admin-mobile-dark.png", fullPage: true });
-    await page.screenshot({ path: "test-results/homepage-admin-mobile.png", fullPage: true });
 });
 
 test("an empty verified candidate page still offers later pages and keeps the current draft", async ({ page, fixture }) => {

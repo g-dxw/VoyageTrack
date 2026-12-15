@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Page } from '../fixtures';
 import { buildPaginationFixture, mountPaginationFixture } from './pagination-fixture';
 
@@ -11,7 +12,7 @@ async function expectTrails(page: Page, first: number, count: number) {
     );
 }
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(dev ? 'development' : 'production', () => {
         let bundle: string;
         const runtimeErrors: string[] = [];

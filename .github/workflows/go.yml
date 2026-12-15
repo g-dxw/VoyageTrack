@@ -2,9 +2,17 @@ name: Go
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
-    branches: [main, dev]
+    branches: [main]
+  workflow_call:
+    inputs:
+      skip-db:
+        type: boolean
+      skip-plugins:
+        type: boolean
+      skip-contracts:
+        type: boolean
 
 permissions:
   contents: read
@@ -15,6 +23,7 @@ concurrency:
 
 jobs:
   go-checks:
+    if: ${{ !inputs.skip-db || !inputs.skip-plugins }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -28,27 +37,33 @@ jobs:
             db/go.sum
             plugins/*/go.sum
       - name: Install TinyGo
+        if: ${{ !inputs.skip-plugins && github.ref != 'refs/heads/dev' }}
         run: |
           curl -fsSL "https://github.com/tinygo-org/tinygo/releases/download/v${TINYGO_VERSION}/tinygo_${TINYGO_VERSION}_amd64.deb" -o /tmp/tinygo.deb
           sudo dpkg -i /tmp/tinygo.deb
           tinygo version
 
-      - run: make db-fmt
       - name: Ensure formatting
+        if: ${{ !inputs.skip-db }}
+        working-directory: db
         run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "Go files are not formatted"
+          unformatted=$(gofmt -l .)
+          if [[ -n "$unformatted" ]]; then
+            echo "Go files are not formatted:"
+            echo "$unformatted"
             exit 1
           fi
-          git diff --exit-code
-        working-directory: db
       - run: make db-vet
+        if: ${{ !inputs.skip-db }}
       - run: make plugins-test
+        if: ${{ !inputs.skip-plugins }}
       - run: make plugins-build
+        if: ${{ !inputs.skip-plugins && github.ref != 'refs/heads/dev' }}
 
   # Each runner gets a separate process and database. Complementary filters on
   # the top-level name keep subtests together and include new tests by default.
   db-suites:
+    if: ${{ !inputs.skip-db && github.ref != 'refs/heads/dev' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -68,17 +83,18 @@ jobs:
   db-test:
     name: db-test
     needs: [go-checks, db-suites]
-    if: always()
+    if: always() && !inputs.skip-db && github.ref != 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require static checks, plugins and both backend test groups
+      - name: Require static checks and both backend test groups
         run: |
           [[ "${{ needs.go-checks.result }}" == success ]]
           [[ "${{ needs.db-suites.result }}" == success ]]
 
   deployment-contracts:
     name: deployment-contracts
+    if: ${{ !inputs.skip-contracts }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

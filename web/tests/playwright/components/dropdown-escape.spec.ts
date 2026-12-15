@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test } from '../fixtures';
 import { resolve } from 'node:path';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
@@ -15,7 +16,7 @@ const source = `<script>
 </Dropdown><Notifications />
 <button onclick={() => modal.openModal()}>Dialog</button>
 <Modal id="test" title="Test" bind:this={modal}>{#snippet content()}<input aria-label="Dialog input" />{/snippet}</Modal>`;
-for (const dev of [true, false]) test.describe(`dropdown Escape (${dev ? 'development' : 'production'})`, () => {
+for (const dev of componentDevModes) test.describe(`dropdown Escape (${dev ? 'development' : 'production'})`, () => {
     let bundle: string;
     test.beforeAll(async () => { bundle = await buildTrailModalFixture(dev, source, {
         [resolve('src/lib/stores/notification_store.ts')]: '<script module>export async function notifications_index() { return {items: [], page: 1, totalPages: 1}; } export async function notifications_mark_as_seen() {}</script>',

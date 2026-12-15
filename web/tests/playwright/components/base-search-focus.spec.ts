@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { devices, expect, test as base } from '@playwright/test';
 import { buildTrailModalFixture } from './trail-modal-fixture';
 
@@ -29,7 +30,7 @@ let pinned = $state(false);
 <section data-testid="tags"><Combo multiple chips bind:value={tags} items={choices.filter(i=>i.text.includes(tagQuery))} onupdate={q=>tagQuery=q} dismissOnEscape={pinned}/></section>
 <input aria-label="Description" />
 `;
-for (const dev of [true,false]) test.describe(`base search focus (${dev?'development':'production'})`, () => {
+for (const dev of componentDevModes) test.describe(`base search focus (${dev?'development':'production'})`, () => {
  let bundle: string;
  test.beforeAll(async()=>{bundle=await buildTrailModalFixture(dev,source);});
  test.beforeEach(async({page})=>{

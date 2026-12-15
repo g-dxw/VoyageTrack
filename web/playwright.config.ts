@@ -28,6 +28,7 @@ export default defineConfig({
 
     /* Keep the first failing attempt in CI, including retry-green tests. */
     trace: process.env.CI ? 'retain-on-failure' : 'on-first-retry',
+    screenshot: 'only-on-failure',
   },
 
   /* Configure projects for major browsers */

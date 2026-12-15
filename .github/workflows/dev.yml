@@ -1,0 +1,47 @@
+name: Development
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      suites: ${{ steps.scope.outputs.suites }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          sparse-checkout: .github
+      - id: scope
+        name: Select checks from the complete diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 .github/ci_scope.py >> "$GITHUB_OUTPUT"
+
+  web:
+    needs: changes
+    if: contains(needs.changes.outputs.suites, 'web')
+    uses: ./.github/workflows/web.yaml
+    with:
+      quick: ${{ github.event_name == 'push' || !contains(needs.changes.outputs.suites, 'browser') }}
+
+  go:
+    needs: changes
+    if: contains(needs.changes.outputs.suites, 'db') || contains(needs.changes.outputs.suites, 'plugins') || contains(needs.changes.outputs.suites, 'contracts')
+    uses: ./.github/workflows/go.yml
+    with:
+      skip-db: ${{ !contains(needs.changes.outputs.suites, 'db') }}
+      skip-plugins: ${{ !contains(needs.changes.outputs.suites, 'plugins') }}
+      skip-contracts: ${{ !contains(needs.changes.outputs.suites, 'contracts') }}

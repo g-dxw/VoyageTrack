@@ -1,6 +1,7 @@
+import { componentDevModes } from './build-modes';
 import {expect, test} from '@playwright/test';
 import {buildTrailSearchFixture,mountTrailSearchFixture} from './trail-search-fixture';
-for(const dev of [true,false])test.describe(`push panel outside gestures (${dev?'development':'production'})`,()=>{
+for(const dev of componentDevModes)test.describe(`push panel outside gestures (${dev?'development':'production'})`,()=>{
  let bundle:string;test.beforeAll(async()=>{bundle=await buildTrailSearchFixture(dev);});
  test('a drag and real resize retain the panel, while a tap closes it',async({page})=>{
   await mountTrailSearchFixture(page,bundle,{layout:'push'});

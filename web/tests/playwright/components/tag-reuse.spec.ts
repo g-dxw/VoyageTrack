@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test } from '../fixtures';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
 
@@ -39,7 +40,7 @@ const source = `
     <output data-testid="error">{error}</output>
 `;
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(dev ? 'tag reuse in development' : 'tag reuse in production', () => {
         let bundle: string;
         test.beforeAll(async () => { bundle = await buildTrailModalFixture(dev, source); });
