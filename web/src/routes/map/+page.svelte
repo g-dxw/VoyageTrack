@@ -1,6 +1,6 @@
 <script lang="ts">
     import { browser } from "$app/env";
-    import { goto } from "$app/navigation";
+    import { goto, replaceState } from "$app/navigation";
     import { page } from "$app/state";
     import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "#lib/config/map.ts";
     import Search, {
@@ -34,7 +34,7 @@
     import * as M from "maplibre-gl";
     import { _ } from "svelte-i18n";
     import { slide } from "svelte/transition";
-    import { untrack } from "svelte";
+    import { onDestroy, untrack } from "svelte";
 
     let trails: Trail[] = $state([]);
     let mapTrails: Trail[] = $state([]);
@@ -203,7 +203,13 @@
     }
 
     let moveTimeout: ReturnType<typeof setTimeout> | undefined;
-    async function handleMapMove() {
+    onDestroy(() => {
+        clearTimeout(moveTimeout);
+        // A late area search must not rewrite the next page's URL.
+        searchRequestId += 1;
+    });
+
+    function handleMapMove() {
         if (!map) {
             return;
         }
@@ -212,7 +218,8 @@
             clearTimeout(moveTimeout);
         }
         moveTimeout = setTimeout(async () => {
-            const bounds = map!.getBounds();
+            if (!map) return;
+            const bounds = map.getBounds();
             const west = bounds.getWest();
             const east = bounds.getEast();
             const north = bounds.getNorth();
@@ -248,10 +255,8 @@
             url.searchParams.set("br_lat", south.toString());
             url.searchParams.set("br_lon", west.toString());
 
-            goto(url, {
-                replaceState: true,
-                reset: false,
-            });
+            // This is a camera update, not a new navigation or data load.
+            if (url.pathname === "/map") replaceState(url, page.state);
         }, 200);
     }
 

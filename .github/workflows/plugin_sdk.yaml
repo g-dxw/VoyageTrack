@@ -28,12 +28,14 @@ jobs:
 
       - name: Compare with the last SDK version
         run: |
-          git fetch --quiet --depth=1 origin 'refs/tags/plugins/sdk/*:refs/tags/plugins/sdk/*'
+          # The published module belongs to open-wanderer. Forks have no SDK release tags.
+          git fetch --quiet --depth=1 https://github.com/open-wanderer/wanderer.git 'refs/tags/plugins/sdk/v*:refs/tags/plugins/sdk/v*'
           BASE=$(git tag -l 'plugins/sdk/v*' --sort=-v:refname | head -n1)
 
+          test -n "$BASE"
           REPORT=$(make -s plugins-sdk-api) || STATUS=$?
           echo "$REPORT"
-          printf '### Plugin SDK compared with `%s`\n\n```\n%s\n```\n' "$BASE" "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          printf '### Plugin SDK compared with %s\n\n~~~text\n%s\n~~~\n' "$BASE" "$REPORT" >> "$GITHUB_STEP_SUMMARY"
           if grep -q '^## incompatible changes' <<< "$REPORT"; then
             echo "::warning title=Plugin SDK::Incompatible API changes since $BASE. Plugins outside this repository break when they update the SDK."
           fi

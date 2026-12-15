@@ -47,7 +47,10 @@ jobs:
           go-version: '1.26'
 
       - name: Generate CI-only proxy secret
-        run: echo "POCKETBASE_PROXY_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+        run: |
+          proxy_secret=$(openssl rand -hex 32)
+          echo "::add-mask::$proxy_secret"
+          echo "POCKETBASE_PROXY_SECRET=$proxy_secret" >> "$GITHUB_ENV"
 
       - run: make db-build-docker
 

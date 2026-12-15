@@ -110,7 +110,7 @@ export class ListsPage {
   }
 
   async openCreateList() {
-    await this.page.goto('/lists/edit/new');
+    await this.page.goto('/lists/edit/new', { waitUntil: 'networkidle' });
   }
 
   async create(name: string = "Test List") {

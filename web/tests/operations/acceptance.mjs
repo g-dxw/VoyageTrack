@@ -40,6 +40,15 @@ const auths = {};
 async function pageFor(role) {
   const context = await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN'});
   contexts.push(context);
+  if (process.env.CI) {
+    // Keep MapLibre and tile readiness real without depending on external tile servers.
+    await context.route('**/styles/ofm.json', route => route.fulfill({json: {
+      version: 8, sources: {basemap: {type:'raster', tiles:[`${base}/fixture-tiles/{z}/{x}/{y}.png`], tileSize:256}},
+      layers: [{id:'base', type:'raster', source:'basemap'}],
+    }}));
+    await context.route('**/fixture-tiles/**', route => route.fulfill({contentType:'image/png',
+      body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO49fQ+AAU7Ap8mN9tNAAAAAElFTkSuQmCC','base64')}));
+  }
   await context.addCookies([{name:'wanderer_locale',value:'zh',url:base}]);
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));

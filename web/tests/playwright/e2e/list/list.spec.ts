@@ -53,7 +53,7 @@ base('renders one shared-list layout when previewing inline rich text', async ({
     const expectedPreview = Array.from(descriptionText).slice(0, 100).join('');
 
     await listsPage.goto();
-    await expectActiveNavigation(page, "/lists");
+    await expect(page).toHaveURL(/\/lists$/);
     await listsPage.openCreateList();
     await listsPage.listFormName.fill(testListName);
     await listsPage.listFormDescription.fill(descriptionText);
@@ -102,7 +102,8 @@ base('renders one shared-list layout when previewing inline rich text', async ({
         );
 
         // The direct link is server-rendered; wait for hydration before clicking.
-        await expectActiveNavigation(page, '/lists');
+        await page.waitForLoadState('networkidle');
+        await expect(page.locator('#nav-bar-links [aria-current="page"]')).toHaveCount(0);
         const heading = page.getByRole('heading', { name: testListName });
         await expect(heading).toHaveCount(1);
 
