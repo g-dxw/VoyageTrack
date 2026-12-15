@@ -53,13 +53,14 @@ async function pageFor(role) {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   if (role) {
-    await page.goto(base+'/login');
-    await page.waitForLoadState('networkidle');
-    await page.locator('input[name="username"]').fill(users[role].username);
-    await page.locator('input[name="password"]').fill(fixture.password);
-    await page.locator('button[type="submit"]').click();
-    await page.waitForURL(url => url.pathname === '/', {waitUntil:'domcontentloaded'}).catch(async error => { await page.screenshot({path:resolve(output,'login-failure.png')}); console.log('Login alerts:', await page.getByRole('alert').allTextContents()); console.log('Runtime errors:',errors); throw error; });
-    auths[role] = await request('/api/collections/users/auth-with-password',{method:'POST',body:{identity:users[role].username,password:fixture.password}});
+    // The web login sets this browser context's cookie and returns the native
+    // token. The separate login suite already exercises the form and redirect.
+    const login = await page.request.post(base+'/api/v1/auth/login', {
+      data: {username:users[role].username, password:fixture.password}, maxRedirects:0,
+    });
+    expect(login.status(), `Sign in ${role}`).toBe(200);
+    auths[role] = await login.json();
+    expect(auths[role].record.id).toBe(users[role].id);
   }
   return page;
 }
@@ -97,8 +98,10 @@ try {
   await expect(op.getByRole('link',{name:t('operations-new-trail'),exact:true}).first()).toBeVisible();
   await shot(op,'operations-empty');
   for (const [page,path] of [[reader,'/operations'],[reader,'/admin/reviews'],[op,'/admin/reviews'],[manager,'/operations']]) {
-    const response=await page.goto(base+path,{waitUntil:'domcontentloaded'});
-    expect(response.status()).toBe(403);
+    // Assert the route's own status with the same session, without loading an
+    // error page or accepting a redirect to another route.
+    const response=await page.request.get(base+path,{headers:{Accept:'text/html'},maxRedirects:0});
+    expect(response.status(), `Expected access denial for ${path}`).toBe(403);
   }
   expect((await api(reader,'drafts','POST',{name:'forbidden'})).status).toBe(403);
   const actors=await request('/api/collections/activitypub_actors/records?filter='+encodeURIComponent(`user='${users.operator.id}'`),{token:admin.token});
