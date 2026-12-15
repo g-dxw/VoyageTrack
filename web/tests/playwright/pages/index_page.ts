@@ -15,6 +15,16 @@ export class IndexPage {
     expect(response?.status(), 'Homepage document must load successfully').toBe(200);
   }
 
+  async search() {
+    const results = this.page.waitForResponse(response =>
+      response.url().includes('/api/v1/search/multi') && response.status() === 200
+    );
+    await this.page.locator('input[name="q"]').fill('Munich');
+    await results;
+    await this.page.locator('.menu-item').filter({ hasText: 'Munich' }).first().click();
+    await this.page.waitForURL(/\/map\/?\?lat=.*&lon=.*/);
+  }
+
   async hasNoError() {
     await expect(this.error).toHaveCount(0);
     await expect(this.page.getByRole('searchbox').first()).toBeVisible();

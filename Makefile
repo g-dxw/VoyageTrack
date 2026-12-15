@@ -1,5 +1,9 @@
 ## db
 
+# PocketBase 0.38 recurses while decoding collections with Go 1.27's JSON v2.
+# Keep the backend on the same JSON implementation as our Go 1.26 builds.
+db-vet db-test db-build: export GOEXPERIMENT ?= nojsonv2
+
 .PHONY: db-fmt
 db-fmt:
 	cd db && go fmt ./...

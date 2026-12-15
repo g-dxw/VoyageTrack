@@ -50,6 +50,9 @@ func TrailMergeSuggest(e *core.RequestEvent) error {
 
 func TrailMerge(client meilisearch.ServiceManager) func(e *core.RequestEvent) error {
 	return func(e *core.RequestEvent) error {
+		if err := OperationsLegacyWriteDisabled(e); err != nil {
+			return err
+		}
 		if e.Auth == nil {
 			return apis.NewUnauthorizedError("trail_merge_auth_required", nil)
 		}

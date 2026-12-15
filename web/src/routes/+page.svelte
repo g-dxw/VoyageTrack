@@ -220,16 +220,12 @@
                     {@html sanitizeHTML(data.about || about)}
                 </div>
             </section>
-            {#if page.data.user}
-                <a class="home-action home-secondary" href="/dashboard">
-                    {$_("home-open-user-center")}
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
-                </a>
+            {#if page.data.user && page.data.operationsPermissions?.userId === page.data.user.id && page.data.operationsPermissions.canOperate}
+                <a class="home-action home-secondary" href="/operations">{$_("publishing-operator-workspace")} <span aria-hidden="true">→</span></a>
+            {:else if page.data.user && page.data.operationsPermissions?.userId === page.data.user.id && page.data.operationsPermissions.canReview}
+                <a class="home-action home-secondary" href="/admin/reviews">{$_("publishing-review-title")} <span aria-hidden="true">→</span></a>
             {:else}
-                <a class="home-action home-secondary" href="/login">
-                    {$_("signup-or-login")}
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
-                </a>
+                <a class="home-action home-secondary" href="/trails">{$_("publishing-browse-routes")} <span aria-hidden="true">→</span></a>
             {/if}
         </div>
     </section>

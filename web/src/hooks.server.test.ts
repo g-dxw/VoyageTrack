@@ -22,6 +22,7 @@ describe("API token authentication", () => {
     let server: Server;
     let status: number;
     let message: string;
+    let refreshStatus: number;
     let requests: { path: string; body: string; headers: IncomingHttpHeaders }[];
     let accountLanguage: string | undefined;
     const user = { id: "token-user", collectionName: "users", collectionId: "users" };
@@ -39,7 +40,10 @@ describe("API token authentication", () => {
             } else if (req.url === "/search/token") {
                 res.end(JSON.stringify({ token: "search-token" }));
             } else if (req.url === "/api/collections/users/auth-refresh") {
-                res.end(JSON.stringify({ token, record: user }));
+                res.writeHead(refreshStatus);
+                res.end(JSON.stringify(refreshStatus === 200 ? { token, record: user } : { status: refreshStatus, message: "Private backend detail" }));
+            } else if (req.url === "/operations/permissions") {
+                res.end(JSON.stringify({ canOperate: false, canReview: false }));
             } else if (req.url?.startsWith("/api/collections/settings/records")) {
                 res.end(JSON.stringify({ items: [{ id: "settings", user: user.id, language: accountLanguage }] }));
             } else if (req.method === "POST" && req.url === "/api/collections/users/records") {
@@ -60,6 +64,7 @@ describe("API token authentication", () => {
     beforeEach(() => {
         requests = [];
         status = 401;
+        refreshStatus = 200;
         message = "Invalid or revoked API token.";
         accountLanguage = undefined;
         vi.mocked(locale.set).mockClear();
@@ -69,6 +74,7 @@ describe("API token authentication", () => {
         const url = new URL(path, "http://wanderer.example");
         const headers = new Headers();
         if (authorization) headers.set("Authorization", authorization);
+        if (authenticated) headers.set("cookie", `pb_auth=${encodeURIComponent(JSON.stringify({ token, record: user }))}`);
         if (browserLanguage) headers.set("Accept-Language", browserLanguage);
         const event = {
             url,
@@ -217,6 +223,30 @@ describe("API token authentication", () => {
         });
     });
 
+    it("verifies a native bearer through the backend before resolving operations requests", async () => {
+        const { event, resolve } = request("/api/v1/operations/drafts", true, `Bearer ${token}`);
+        const response = await handle({ event, resolve });
+        expect(response.status).toBe(200);
+        expect(event.locals.user).toMatchObject({ id: user.id, actor: "actor" });
+        expect(requests[0].path).toBe("/api/collections/users/auth-refresh");
+        expect(requests.filter(value => value.path === "/api/collections/users/auth-refresh")).toHaveLength(1);
+        expect(requests.some(value => value.path === "/auth/token")).toBe(false);
+    });
+
+    it.each([[401, 401, "invalid_token"], [403, 401, "invalid_token"], [500, 503, "operations_unavailable"]])(
+        "keeps native bearer backend status %i safe and rejects before resolving",
+        async (backendStatus, expectedStatus, code) => {
+            refreshStatus = backendStatus as number;
+            const { event, resolve } = request("/api/v1/operations/drafts", true, `Bearer ${token}`);
+            const response = await handle({ event, resolve });
+            expect(response.status).toBe(expectedStatus);
+            expect(await response.json()).toEqual({ message: code });
+            expect(resolve).not.toHaveBeenCalled();
+            expect(event.locals.user).toBeUndefined();
+            expect(requests).toHaveLength(1);
+        },
+    );
+
     it("answers 503 when the backend cannot be reached", async () => {
         const { event, resolve } = request();
         event.fetch = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
@@ -270,6 +300,14 @@ describe("API token authentication", () => {
         expect((await handle({ event, resolve })).status).toBe(200);
         expect(requests).toEqual([]);
         expect(resolve).toHaveBeenCalledOnce();
+    });
+
+    it.each(["/settings/plugins", "/settings/maintenance/similar-trails"])("guards hidden operator settings on direct navigation to %s", async path => {
+        const { event, resolve } = request(path, true, "");
+        await expect(handle({ event, resolve })).rejects.toMatchObject({ status: 403 });
+        expect(event.locals.user).toMatchObject({ id: user.id });
+        expect(resolve).not.toHaveBeenCalled();
+        expect(requests.some(value => value.path === "/operations/permissions")).toBe(true);
     });
 
     it("honors an anonymous browser choice before Accept-Language", async () => {

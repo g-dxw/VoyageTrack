@@ -2,7 +2,7 @@ import { expect, test } from "../fixtures";
 
 const baseURL = process.env.WANDERER_TEST_BASE_URL ?? "http://localhost:3000";
 
-test("homepage uses compact monochrome controls and keeps the redesign scoped to home", async ({ page, context }) => {
+test("homepage uses compact monochrome controls and shares platform chrome with the public plaza", async ({ page, context }) => {
     await context.addCookies([{ name: "wanderer_locale", value: "zh", url: baseURL }]);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
@@ -41,7 +41,7 @@ test("homepage uses compact monochrome controls and keeps the redesign scoped to
     });
     expect(eyebrowContrast, "Small homepage text keeps readable contrast").toBeGreaterThanOrEqual(4.5);
 
-    await expect(page.locator("footer.home-footer")).toHaveCount(1);
+    await expect(page.locator("footer.platform-footer")).toHaveCount(1);
     await expect(page.locator('footer a[href="https://github.com/g-dxw/VoyageTrack"]')).toBeVisible();
     await page.getByRole("button", { name: "切换主题", exact: true }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
@@ -55,6 +55,10 @@ test("homepage uses compact monochrome controls and keeps the redesign scoped to
     }), "The sticky navigation remains above hero text while scrolling").toBe(true);
     await page.locator('#nav-bar-links a[href="/trails"]').click();
     await expect(page).toHaveURL(new URL("/trails", baseURL).href);
-    await expect(page.locator(".homepage-shell, footer.home-footer, [data-app-header].home-nav")).toHaveCount(0);
-    await expect(page.locator("footer.bg-footer-background")).toHaveCount(1);
+    await expect(page.locator(".homepage-shell")).toHaveCount(1);
+    await expect(page.locator(".hero, [data-testid=home-floating-island]")).toHaveCount(0);
+    await expect(page.locator("[data-app-header].home-nav")).toHaveCount(1);
+    await expect(page.locator("footer.platform-footer")).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: "轨迹广场", level: 1 })).toBeVisible();
+    await expect(page.locator('a[href="/operations/new"], a[href="/trail/edit/new"]')).toHaveCount(0);
 });

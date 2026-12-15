@@ -26,6 +26,7 @@
         filter: TrailFilter;
         showTrailSearch?: boolean;
         showCitySearch?: boolean;
+        publicOnly?: boolean;
         onupdate?: (filter: TrailFilter) => void;
     }
 
@@ -35,6 +36,7 @@
         filter = $bindable(),
         showTrailSearch = true,
         showCitySearch = true,
+        publicOnly = false,
         onupdate,
     }: Props = $props();
 
@@ -205,7 +207,7 @@
             ></Combobox>
             <hr class="my-4 border-separator" />
 
-            {#if $currentUser}
+            {#if $currentUser && !publicOnly}
                 <ActorSearch
                     onclick={(item) => setAuthorFilter(item)}
                     onclear={() => {
@@ -361,6 +363,7 @@
                 ></Datepicker>
             </div>
             <hr class="my-4 border-separator" />
+            {#if !publicOnly}
             <p class="text-sm font-medium pb-4">{$_("like-status")}</p>
             <input
                 id="liked-checkbox"
@@ -384,6 +387,7 @@
                       : 1}
                 onchange={(item) => setCompletedFilter(item)}
             ></RadioGroup>
+            {/if}
         </div>
     {/if}
 </div>

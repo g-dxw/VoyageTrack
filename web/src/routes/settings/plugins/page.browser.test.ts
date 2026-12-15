@@ -51,6 +51,7 @@ function renderPage(instance: PluginInstance, plugin = provider) {
         target,
         props: {
             data: {
+                operationsPermissions: { userId: null, canOperate: false, canReview: false }, operationsPermissionError: false,
                 homepageEditorUserID: null, instance: {}, dismissedAnnouncement: undefined, notifications: undefined,
                 settings: {},
                 user: null,

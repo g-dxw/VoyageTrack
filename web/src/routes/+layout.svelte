@@ -33,7 +33,7 @@
 
     let { data, children }: Props = $props();
     const isHomepage = $derived(page.url.pathname === "/");
-    const usePlatformChrome = $derived(isHomepage || page.url.pathname.startsWith("/admin/"));
+    const usePlatformChrome = $derived(isHomepage || page.url.pathname.startsWith("/admin/") || page.url.pathname.startsWith("/operations") || page.url.pathname === "/trails" || page.url.pathname.startsWith("/trail/view/") || page.url.pathname.startsWith("/map") || page.url.pathname.startsWith("/login") || page.url.pathname === "/register" || page.url.pathname.startsWith("/auth/"));
 
     $effect(() => {
         document.documentElement.lang = $locale === "zh" ? "zh-CN" : ($locale ?? "en");
@@ -244,12 +244,12 @@
 ></AnnouncementBanner>
 
 <div class:homepage-shell={usePlatformChrome}>
-    <NavBar user={data.user} homeVariant={usePlatformChrome} homepageEditorUserID={data.homepageEditorUserID}></NavBar>
+    <NavBar user={data.user} homeVariant={usePlatformChrome} homepageEditorUserID={data.homepageEditorUserID} operationsPermissions={data.operationsPermissions}></NavBar>
     <PageLoadingBar class="text-content"></PageLoadingBar>
     <Toast></Toast>
     <BackgroundTasksDialog></BackgroundTasksDialog>
     {@render children?.()}
-    <Footer instance={data.instance} homeVariant={usePlatformChrome}></Footer>
+    <Footer instance={data.instance}></Footer>
 </div>
 
 <style>

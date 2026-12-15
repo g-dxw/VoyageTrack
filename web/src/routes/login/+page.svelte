@@ -3,10 +3,8 @@
     import { PUBLIC_DISABLE_SIGNUP } from "$app/env/public";
     import Button from "#lib/components/base/button.svelte";
     import TextField from "#lib/components/base/text_field.svelte";
-    import LogoTextTwoLineDark from "#lib/components/logo/logo_text_two_line_dark.svelte";
-    import LogoTextTwoLineLight from "#lib/components/logo/logo_text_two_line_light.svelte";
+    import VoyageTrack from "#lib/components/logo/voyage_track.svelte";
     import type { User } from "#lib/models/user.ts";
-    import { theme } from "#lib/stores/theme_store.ts";
     import { show_toast } from "#lib/stores/toast_store.svelte.ts";
     import { login } from "#lib/stores/user_store.ts";
     import { APIError } from "#lib/util/api_util.ts";
@@ -90,21 +88,15 @@
 </script>
 
 <svelte:head>
-    <title>{$_("login")} | wanderer</title>
+    <title>{$_("login")} | VoyageTrack</title>
 </svelte:head>
-<main class="flex justify-center">
+<main class="login-main flex items-center justify-center px-4 py-8 sm:py-12">
     <form
-        class="login-panel w-full max-w-sm mx-4 border border-input-border rounded-xl p-5 sm:p-6 flex flex-col justify-center items-center gap-4 mt-4 mb-6"
+        class="login-panel w-full max-w-sm border border-input-border rounded-xl bg-background p-5 sm:p-6 flex flex-col justify-center items-center gap-5"
         use:form
     >
-        <div class="w-24 [&>svg]:w-full [&>svg]:h-auto">
-            {#if $theme == "light"}
-                <LogoTextTwoLineDark></LogoTextTwoLineDark>
-            {:else}
-                <LogoTextTwoLineLight></LogoTextTwoLineLight>
-            {/if}
-        </div>
-        <h4 class="text-xl font-semibold">{$_("slogan")}</h4>
+        <a href="/" aria-label="VoyageTrack" class="w-48 max-w-full [&>svg]:w-full [&>svg]:h-auto"><VoyageTrack /></a>
+        <div class="space-y-2 text-center"><h1 class="text-2xl font-semibold">{$_("login")}</h1><p class="text-sm text-content/60">{$_("publishing-login-description")}</p></div>
         {#if page.data.authMethods.password.enabled}
             <div class="space-y-4 w-full">
                 <TextField
@@ -134,7 +126,7 @@
             {#if PUBLIC_DISABLE_SIGNUP !== "true"}
                 <span
                     >{$_("no-account")}
-                    <a class="text-blue-500 underline" href="/register"
+                    <a class="underline underline-offset-4" href="/register"
                         >{$_("make-one")}</a
                     ></span
                 >
@@ -168,3 +160,7 @@
         {/if}
     </form>
 </main>
+
+<style>
+    .login-main { min-height: calc(100svh - var(--app-header-height) - 12rem); }
+</style>

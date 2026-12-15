@@ -225,6 +225,12 @@ func syncFreshPluginInstance(ctx context.Context, app core.App, client meilisear
 // actor, creates the runtime, decrypts/refreshes auth, and dispatches every
 // enabled sync capability.
 func syncPluginInstance(ctx context.Context, app core.App, client meilisearch.ServiceManager, plugin pluginsystem.LocalPlugin, instance *core.Record) (*pluginSystemSyncResult, error) {
+	// Legacy plugin imports write published records directly; phase-one content
+	// must enter the review workflow instead. Do not touch remote federation saves.
+	if operationsWorkflowEnabled(app) {
+		setPluginInstanceStatus(app, instance, "error", "operations_legacy_write_disabled", "Content imports require the operations review workflow")
+		return nil, fmt.Errorf("operations_legacy_write_disabled")
+	}
 	previousStatus := instance.GetString("status")
 	defer func() {
 		err := app.RunInTransaction(func(txApp core.App) error {

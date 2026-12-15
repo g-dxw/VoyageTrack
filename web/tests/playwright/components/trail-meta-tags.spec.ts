@@ -4,16 +4,12 @@ import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fi
 
 // Keep both real pages and MetaTags; replace unrelated map/panel presentation.
 const sourceStubs = {
-    [fileURLToPath(new URL('../../../src/lib/components/trail/trail_info_panel.svelte', import.meta.url))]: `
+    [fileURLToPath(new URL('../../../src/lib/components/publishing/readonly_map.svelte', import.meta.url))]: `
         <script>
-            let { initTrail } = $props();
+            let { trails = [] } = $props();
             let clicks = $state(0);
         </script>
-        <button data-testid="panel-control" onclick={() => clicks++}>Open {initTrail.name}: {clicks}</button>
-    `,
-    [fileURLToPath(new URL('../../../src/lib/components/trail/map_with_elevation_maplibre.svelte', import.meta.url))]: `
-        <script>let { markers = $bindable([]) } = $props();</script>
-        <div data-testid="map-presentation"></div>
+        <button data-testid="map-control" onclick={() => clicks++}>Map {trails[0]?.name}: {clicks}</button>
     `,
 };
 
@@ -25,6 +21,8 @@ for (const dev of [true, false]) {
                 bundle = await buildTrailModalFixture(dev, `
                     <script>
                         import Page from ${JSON.stringify(fileURLToPath(new URL(`../../../src/routes/${route}/[handle]/[id]/+page.svelte`, import.meta.url)))};
+                        import { page } from '$app/state';
+                        page.params = { handle: '@fixture', id: 'testtrail000001' };
                         const tags = Object.freeze([
                             Object.freeze({ id: 'firsttag0000001', name: 'Berg Tour' }),
                             Object.freeze({ id: 'secondtag000001', name: 'See Ufer' }),
@@ -32,7 +30,9 @@ for (const dev of [true, false]) {
                             Object.freeze({ id: 'fourthtag000001', name: '<b>&amp;</b>' }),
                         ]);
                         let data = $state({ trail: {
-                            id: 'testtrail000001', name: 'Trail', photos: [], expand: { tags },
+                            id: 'testtrail000001', name: 'Trail', public: true, photos: [], expand: { tags },
+                            description: '<p>Read-only legacy article.</p>', distance: 4200,
+                            duration: 3600, elevation_gain: 240, elevation_loss: 240,
                         } });
                         window.inspectSourceTags = () => tags;
                         window.removeTagExpansion = () => { data.trail.expand = {}; };
@@ -56,8 +56,11 @@ for (const dev of [true, false]) {
                 expect(await meta.evaluateAll(nodes => nodes.map(node => node.getAttribute('content')))).toEqual([
                     'Berg Tour', 'See Ufer', '<b>&amp;</b>',
                 ]);
-                await page.getByTestId('panel-control').click();
-                await expect(page.getByTestId('panel-control')).toHaveText('Open Trail: 1');
+                await page.getByTestId('map-control').click();
+                await expect(page.getByTestId('map-control')).toHaveText('Map Trail: 1');
+                const destination = route === 'trail/view' ? '/map/trail/%40fixture/testtrail000001' : '/trail/view/%40fixture/testtrail000001';
+                await expect(page.getByRole('link', { name: route === 'trail/view' ? 'publishing-view-map' : 'publishing-back-to-article', exact: true }).first()).toHaveAttribute('href', destination);
+                await expect(page.locator('a[href^="/trail/edit/"], button[name="delete"]')).toHaveCount(0);
                 expect(await page.evaluate(() => (window as any).inspectSourceTags())).toEqual([
                     { id: 'firsttag0000001', name: 'Berg Tour' },
                     { id: 'secondtag000001', name: 'See Ufer' },

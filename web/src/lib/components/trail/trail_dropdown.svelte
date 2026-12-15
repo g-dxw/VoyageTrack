@@ -544,6 +544,8 @@
         const handle = page.params.handle ?? handleFromRecordWithIRI(trail());
 
         const ddVal = item.value as string;
+        // Legacy trail surfaces are read-only; authoring runs through operations review.
+        if (!["show", "direction", "download", "print"].includes(ddVal)) return;
 
         if (ddVal == "show") {
             if (hasTrail()) {
@@ -961,7 +963,7 @@
 
 {#if dropdownItems().some(item => !item.separator)}
 <Dropdown
-    items={dropdownItems()}
+    items={dropdownItems().filter(item => ["show", "direction", "download", "print"].includes(item.value))}
     onchange={(item) => handleDropdownClick(item)}
 >
     {#snippet children({ toggleMenu: openDropdown })}

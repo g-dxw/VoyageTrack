@@ -58,6 +58,9 @@ func PluginSystemCategoryRemapPreview(e *core.RequestEvent) error {
 // PluginSystemCategoryRemapApply updates the local category of imported trails
 // whose stored provider category matches the current plugin instance mapping.
 func PluginSystemCategoryRemapApply(e *core.RequestEvent) error {
+	if err := OperationsLegacyWriteDisabled(e); err != nil {
+		return err
+	}
 	instance, mapping, err := pluginCategoryRemapInput(e)
 	if err != nil {
 		return err

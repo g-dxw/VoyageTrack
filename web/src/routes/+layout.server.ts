@@ -8,6 +8,7 @@ import { ANNOUNCEMENT_COOKIE } from '#lib/util/instance_util.ts';
 import { notifications_index } from '#lib/stores/notification_store.ts';
 import type { AuthRecord } from 'pocketbase';
 import { homepageEditorPermission } from '#lib/server/homepage_admin.ts';
+import { operationsPermissions as readOperationsPermissions } from '#lib/server/operations.ts';
 
 // The page works without these settings, so a failure only hides them.
 async function instance_settings_show(locals: App.Locals): Promise<InstanceSettings> {
@@ -28,6 +29,12 @@ export const load: LayoutServerLoad = async ({ locals, fetch, cookies }) => {
 	const instancePromise = instance_settings_show(locals)
 
 	let homepageEditorUserID: string | null = null;
+	let operationsPermissions = { userId: locals.user?.id ?? null, canOperate: false, canReview: false };
+	let operationsPermissionError = false;
+	if (locals.user?.id && locals.pb.authStore.isValid) {
+		try { operationsPermissions = { userId: locals.user.id, ...await readOperationsPermissions(locals.pb) }; }
+		catch { operationsPermissionError = true; }
+	}
 	if (locals.user?.id && locals.pb.authStore.isValid) {
 		try {
 			if (await homepageEditorPermission(locals.pb)) homepageEditorUserID = locals.user.id;
@@ -39,5 +46,5 @@ export const load: LayoutServerLoad = async ({ locals, fetch, cookies }) => {
 	if (locals.user?.id) {
 		notifications = await notifications_index({ recipient: locals.user.actor }, 1, 10, fetch);
 	}
-	return { settings: locals.settings as Settings, user: locals.user as AuthRecord, notifications, origin: ORIGIN, homepageEditorUserID, instance: await instancePromise, dismissedAnnouncement: cookies.get(ANNOUNCEMENT_COOKIE) }
+	return { settings: locals.settings as Settings, user: locals.user as AuthRecord, notifications, origin: ORIGIN, homepageEditorUserID, operationsPermissions, operationsPermissionError, instance: await instancePromise, dismissedAnnouncement: cookies.get(ANNOUNCEMENT_COOKIE) }
 }

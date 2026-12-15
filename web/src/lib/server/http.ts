@@ -1,4 +1,11 @@
+import { ORIGIN } from '$app/env/private';
 import type { RequestEvent } from '@sveltejs/kit';
+
+// adapter-node no longer applies ORIGIN to event.url, which otherwise
+// defaults to https behind a plain-http deployment.
+export function publicOrigin(url: URL): string {
+    return ORIGIN ? new URL(ORIGIN).origin : url.origin;
+}
 
 function safeJson(text: string): any {
     try {

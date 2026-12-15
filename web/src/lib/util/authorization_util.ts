@@ -4,8 +4,9 @@ import { PUBLIC_PRIVATE_INSTANCE } from "$app/env/public";
 const privateRoutes = [
   "/admin",
   "/dashboard",
+  "/operations",
   "/settings",
-  "/trail/edit/new",
+  "/trail/edit",
   "/lists/edit/new",
 ]
 

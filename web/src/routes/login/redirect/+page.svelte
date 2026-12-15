@@ -62,7 +62,7 @@
 </script>
 
 <svelte:head>
-    <title>{$_("login")} | wanderer</title>
+    <title>{$_("login")} | VoyageTrack</title>
 </svelte:head>
 
 <main

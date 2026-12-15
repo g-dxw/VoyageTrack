@@ -124,7 +124,7 @@
                 <Button
                     onclick={() => handleBioSave()}
                     primary
-                    disabled={settings.bio === bio}>{$_("save")}</Button
+                    disabled={settings?.bio === bio}>{$_("save")}</Button
                 >
             </div>
         </div>

@@ -94,6 +94,8 @@
             trail: Trail,
         ) => void;
         oninit?: (map: M.Map) => void;
+        onmapcreated?: (map: M.Map) => void;
+        onmaperror?: () => void;
         autoGeolocateOnDrawing?: boolean;
         buildPoiAnchorAction?: OverpassPopupActionFactory;
     }
@@ -135,6 +137,8 @@
         oncontextmenu,
         onUnclusteredClick,
         oninit,
+        onmapcreated,
+        onmaperror,
         autoGeolocateOnDrawing = false,
         buildPoiAnchorAction = undefined,
     }: Props = $props();
@@ -1252,6 +1256,8 @@
             locale: { ...mapControlLocale($_), ...mapOptions?.locale },
         };
         map = new M.Map(finalMapOptions);
+        map.on("error", () => onmaperror?.());
+        onmapcreated?.(map);
 
         layerManager = new LayerManager(map, { overpassActionFactory: buildPoiAnchorAction });
         activeMapStyle = layerManager.state.base;

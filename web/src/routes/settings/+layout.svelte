@@ -10,6 +10,7 @@
 
     let { children }: Props = $props();
 
+    const canOperate = $derived(page.data.operationsPermissions?.userId === page.data.user?.id && page.data.operationsPermissions?.canOperate === true);
     const settingsLinks: SelectItem[] = $derived([
         { text: $_("profile"), value: "/settings/profile" },
         { text: $_("my-account"), value: "/settings/account" },
@@ -23,9 +24,10 @@
         { text: $_("settings-search"), value: "/settings/search" },
         { text: $_("map"), value: "/settings/map" },
         { text: $_("categories"), value: "/settings/categories" },
-        { text: $_("plugins"), value: "/settings/plugins" },
-        { text: $_("similar-trails"), value: "/settings/maintenance/similar-trails" },
-        { text: `${$_("import")}/${$_("export")}`, value: "/settings/export" },
+        ...(canOperate ? [
+            { text: $_("plugins"), value: "/settings/plugins" },
+            { text: $_("similar-trails"), value: "/settings/maintenance/similar-trails" },
+        ] : []),
         {
             text: $_("help"),
             value: "https://wanderer.to/run/installation/quick",

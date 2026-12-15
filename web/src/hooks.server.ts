@@ -1,4 +1,4 @@
-import { MEILI_URL, ORIGIN } from '$app/env/private'
+import { MEILI_URL } from '$app/env/private'
 import { PUBLIC_DISABLE_SIGNUP, PUBLIC_POCKETBASE_URL } from '$app/env/public'
 import type { Settings } from '#lib/models/settings.ts'
 
@@ -12,7 +12,8 @@ import type { Actor } from '#lib/models/activitypub/actor.ts'
 import { LOCALE_COOKIE_NAME, resolveLocalePreference } from '#lib/i18n/preference.ts'
 import { handleError } from '#lib/util/api_util.ts'
 import { apiErrorsAsJson, isApiRequest } from '#lib/server/api_errors.ts'
-import { clientAddress, settleOnAbort } from '#lib/server/http.ts'
+import { requireOperationsRole } from '#lib/server/operations.ts'
+import { clientAddress, publicOrigin, settleOnAbort } from '#lib/server/http.ts'
 import { limitRequestBodies } from '#lib/server/request_body.ts'
 
 const SEARCH_TOKEN_VERSION = 1;
@@ -21,12 +22,6 @@ const HEALTH_PATH = "/api/v1/health";
 // Budget for all PocketBase calls the auth hook makes for one request. Without
 // it a hung PocketBase holds the request for undici's 300 s headers timeout.
 const AUTH_BACKEND_TIMEOUT_MS = 10_000;
-
-// adapter-node no longer applies ORIGIN to event.url, which otherwise
-// defaults to https behind a plain-http deployment.
-function publicOrigin(url: URL): string {
-  return ORIGIN ? new URL(ORIGIN).origin : url.origin
-}
 
 function csrf(allowedPaths: string[]): Handle {
   return async ({ event, resolve }) => {
@@ -81,6 +76,7 @@ function backendUnavailable(url: URL) {
 }
 
 const auth: Handle = async ({ event, resolve }) => {
+  let refreshedBearer = false;
   const pb = new PocketBase(PUBLIC_POCKETBASE_URL)
   pb.beforeSend = (url, options) => {
     // Keep a plain object: the SDK reads headers by key after beforeSend
@@ -143,12 +139,43 @@ const auth: Handle = async ({ event, resolve }) => {
         throw error(500, "Failed to verify API token " + e)
       }
 
+    } else if (url.pathname.startsWith("/api/v1/operations/")) {
+      // Operations clients may use a native PocketBase user JWT. Verify it
+      // before permissions/search lookup; do not trust a decoded JWT record or
+      // fall back to a browser cookie when an explicit bearer is rejected.
+      if (!/^Bearer\s+\S+$/i.test(authHeader)) {
+        return Response.json({ message: "invalid_token" }, { status: 401, headers: { "cache-control": "private, no-store", "WWW-Authenticate": 'Bearer error="invalid_token"' } });
+      }
+      pb.authStore.save(authHeader.replace(/^Bearer\s+/i, ""), null);
+      try {
+        await pb.collection("users").authRefresh({ requestKey: null, fetch: backendFetch, signal });
+        refreshedBearer = true;
+      } catch (cause) {
+        pb.authStore.clear();
+        const rejected = cause instanceof ClientResponseError && [401, 403].includes(cause.status);
+        return Response.json({ message: rejected ? "invalid_token" : "operations_unavailable" }, {
+          status: rejected ? 401 : 503,
+          headers: { "cache-control": "private, no-store", ...(rejected ? { "WWW-Authenticate": 'Bearer error="invalid_token"' } : {}) },
+        });
+      }
     }
   } else {
     // load the store data from the request cookie string
     pb.authStore.loadFromCookie(event.request.headers.get('cookie') || '')
   }
 
+
+  // Phase-one authoring uses versioned operations endpoints. Go also guards
+  // native collection APIs and custom service entrypoints.
+  // Conversion only transcodes an upload. Its handler still requires authentication.
+  const convertOnly = event.request.method === "POST" && url.pathname === "/api/v1/trail/convert";
+  if (!convertOnly && !["GET", "HEAD", "OPTIONS"].includes(event.request.method) &&
+      /^\/api\/v1\/(?:trail(?:\/|$)|trail-merge(?:\/|$)|waypoint(?:\/|$)|summit-log(?:\/|$)|trail-like(?:\/|$)|trail-share(?:\/|$)|trail-link-share(?:\/|$)|comment(?:\/|$))/.test(url.pathname)) {
+    return Response.json({ message: pb.authStore.record ? "operations_legacy_write_disabled" : "operations_auth_required" }, {
+      status: pb.authStore.record ? 403 : 401,
+      headers: { "cache-control": "private, no-store", vary: "Cookie, Authorization" },
+    });
+  }
 
   const secure = publicOrigin(event.url).startsWith("https:")
   let meiliCookie = event.cookies.get('meilisearch_token');
@@ -204,7 +231,7 @@ const auth: Handle = async ({ event, resolve }) => {
 
   try {
     // get an up-to-date auth store state by verifying and refreshing the loaded auth model (if any)
-    if (pb.authStore.isValid) {
+    if (pb.authStore.isValid && !refreshedBearer) {
       await pb.collection('users').authRefresh({ requestKey: null, signal })
     }
   } catch (e) {
@@ -244,6 +271,17 @@ const auth: Handle = async ({ event, resolve }) => {
     event.locals.user.actor = actor?.id
   }
   event.locals.settings = settings
+
+  if (/^\/settings\/(?:plugins|maintenance)(?:\/|$)/.test(url.pathname)) {
+    await requireOperationsRole(event, "operator");
+  }
+
+  if (url.pathname === "/dashboard" || /^\/trail\/edit(?:\/|$)/.test(url.pathname) || url.pathname === "/settings/export") {
+    await requireOperationsRole(event, "operator");
+    if (url.pathname === "/dashboard") redirect(303, "/operations");
+    const legacyId = url.pathname.match(/^\/trail\/edit\/([a-zA-Z0-9]{15})$/)?.[1];
+    redirect(303, legacyId ? `/operations/new?trailId=${encodeURIComponent(legacyId)}` : "/operations/new");
+  }
 
   const normalizedLocale = resolveLocalePreference(
     event.cookies.get(LOCALE_COOKIE_NAME),

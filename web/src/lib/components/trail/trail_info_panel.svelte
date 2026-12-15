@@ -152,17 +152,8 @@
     let tagDraftItems: ComboboxItem[] = $state([]);
     let tagItems: ComboboxItem[] = $state([]);
 
-    const canEditTrail = $derived(
-        Boolean(
-            $currentUser &&
-                (trail.author === $currentUser.actor ||
-                    trail.expand?.trail_share_via_trail?.some(
-                        (share) =>
-                            share.permission === "edit" &&
-                            share.actor === $currentUser.actor,
-                    )),
-        ),
-    );
+    // Published and legacy content is edited through the operations draft workflow.
+    const canEditTrail = false;
 
     onMount(async () => {});
 
@@ -729,9 +720,6 @@
                     </div>
                 </div>
                 <div class="flex flex-col items-center gap-y-2">
-                    {#if ($currentUser && $currentUser.actor == trail.author) || trail.expand?.trail_share_via_trail?.length || trail.public}
-                        <LikeButton {trail}></LikeButton>
-                    {/if}
                     <TrailDropdown
                         trails={new Set<Trail>([trail])}
                         onDelete={() =>
@@ -893,7 +881,7 @@
 
                 <div class="mb-4 mt-6 flex justify-between flex-wrap gap-y-3">
                     <Tabs {tabs} bind:activeTab></Tabs>
-                    {#if $currentUser && activeTab == 0 && mode != "list"}
+                    {#if canEditTrail && $currentUser && activeTab == 0 && mode != "list"}
                         <Button
                             secondary
                             type="button"
@@ -919,7 +907,7 @@
                                 showAuthor
                                 showRoute
                                 showPhotos
-                                showMenu
+                                showMenu={false}
                                 onedit={(log) => beforeSummitLogModalOpen(log)}
                                 ondelete={(log) => beforeConfirmModalOpen(log)}
                             ></SummitLogTable>
@@ -966,7 +954,7 @@
                 {/if}
                 {#if activeTab == 2}
                     <div>
-                        {#if $currentUser}
+                        {#if canEditTrail && $currentUser}
                             <div class="flex items-center gap-4">
                                 <img
                                     class="rounded-full w-10 aspect-square"
@@ -1012,10 +1000,7 @@
                                     <li>
                                         <CommentCard
                                             {comment}
-                                            mode={comment.author ==
-                                            $currentUser?.actor
-                                                ? "edit"
-                                                : "show"}
+                                            mode="show"
                                             ondelete={deleteComment}
                                             onedit={editComment}
                                         ></CommentCard>

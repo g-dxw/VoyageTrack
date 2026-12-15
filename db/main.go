@@ -72,6 +72,7 @@ func main() {
 	verifySettings()
 
 	registerMigrations(app)
+	routes.RegisterOperationsGuards(app)
 	setupEventHandlers(app, client)
 
 	setupCommands(app)
@@ -339,6 +340,7 @@ func onBeforeServeHandler(client meilisearch.ServiceManager) func(se *core.Serve
 }
 
 func registerRoutes(se *core.ServeEvent, client meilisearch.ServiceManager) {
+	routes.RegisterOperationsRoutes(se.Router)
 	se.Router.GET("/health", routes.Health)
 	se.Router.GET("/trail/gpx-limit", routes.TrailGpxLimit)
 
