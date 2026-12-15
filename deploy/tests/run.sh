@@ -39,7 +39,8 @@ docker run --rm \
     install -d /tmp/voyagetrack-outside-backups
     ln -s /tmp/voyagetrack-outside-backups /srv/apps/voyagetrack/backups
     set +e
-    PATH="/test-bin:$PATH" /source/voyagetrack-deploy "$INITIAL_SHA"
+    PATH="/test-bin:$PATH" PARALLEL_IMAGE_TAG="sha-$INITIAL_SHA" /source/voyagetrack-deploy "$INITIAL_SHA"
+    [[ -e /tmp/voyagetrack-images/overlap ]]
     result=$?
     set -e
     [[ $result -ne 0 ]]
@@ -115,11 +116,29 @@ docker run --rm \
     grep -qx "known-good-data" /srv/apps/voyagetrack/data/pb_data/state.txt
     find /srv/apps/voyagetrack/backups -maxdepth 1 -type f -name "pb_data-*.tar.gz" | grep -q .
 
+    # A stalled Web download must release the lock before cutover. Retrying
+    # the same SHA can reuse DB but still has to fetch the missing Web image.
+    store=/tmp/voyagetrack-images
+    rm -f "$store/stopped"
+    sed "s/^readonly PULL_BUDGET_SECONDS=.*/readonly PULL_BUDGET_SECONDS=2/" /source/voyagetrack-deploy > /tmp/short-deploy
+    if PATH="/test-bin:$PATH" HANG_IMAGE_TAG="sha-$UPGRADED_SHA" timeout 10s bash /tmp/short-deploy "$UPGRADED_SHA"; then
+      exit 1
+    else
+      [[ $? -eq 1 ]]
+    fi
+    [[ ! -e "$store/stopped" ]]
+    grep -qx "$INITIAL_SHA" /srv/apps/voyagetrack/.release
+    grep -qx "known-good-data" /srv/apps/voyagetrack/data/pb_data/state.txt
+    : > "$store/pulls"
     PATH="/test-bin:$PATH" /source/voyagetrack-deploy "$UPGRADED_SHA"
+    [[ "$(grep -c ":sha-$UPGRADED_SHA$" "$store/pulls")" == 1 ]]
+    grep -q "/voyagetrack-web:sha-$UPGRADED_SHA$" "$store/pulls"
     [[ "$(tr -d "\r\n" < /srv/apps/voyagetrack/.release)" == "$UPGRADED_SHA" ]]
     printf "post-upgrade-data\n" > /srv/apps/voyagetrack/data/pb_data/state.txt
 
+    : > "$store/pulls"
     PATH="/test-bin:$PATH" /source/voyagetrack-deploy --restore "$INITIAL_SHA"
+    [[ "$(grep -c ":sha-" "$store/pulls")" == 0 ]]
     [[ "$(tr -d "\r\n" < /srv/apps/voyagetrack/.release)" == "$INITIAL_SHA" ]]
     grep -qx "IMAGE_TAG=sha-$INITIAL_SHA" /srv/apps/voyagetrack/.env
     grep -qx "known-good-data" /srv/apps/voyagetrack/data/pb_data/state.txt

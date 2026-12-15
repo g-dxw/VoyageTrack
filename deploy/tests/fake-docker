@@ -2,6 +2,35 @@
 
 set -euo pipefail
 
+store=/tmp/voyagetrack-images
+mkdir -p "$store"
+if [[ "${1:-}" == pull ]]; then
+  image_ref="${*: -1}"
+  image_tag="${image_ref##*:}"
+  printf '%s\n' "$image_ref" >> "$store/pulls"
+  if [[ "$image_tag" == "${HANG_IMAGE_TAG:-}" && "$image_ref" == */voyagetrack-web:* ]]; then
+    exec sleep 30
+  fi
+  if [[ "$image_tag" == "${PARALLEL_IMAGE_TAG:-}" ]]; then
+    touch "$store/${image_ref##*/}.started"
+    for ((i = 0; i < 100; i++)); do
+      if [[ -e "$store/voyagetrack-web:$image_tag.started" && -e "$store/voyagetrack-db:$image_tag.started" ]]; then
+        touch "$store/overlap"
+        break
+      fi
+      sleep 0.02
+    done
+    [[ -e "$store/overlap" ]] || exit 1
+  fi
+  touch "$store/${image_ref//\//_}"
+  exit 0
+fi
+
+if [[ "${1:-}" == tag ]]; then
+  cp "$store/${2//\//_}" "$store/${3//\//_}"
+  exit 0
+fi
+
 if [[ "${1:-}" == "image" && "${2:-}" == "ls" ]]; then
   exit 0
 fi
@@ -9,13 +38,16 @@ fi
 if [[ "${1:-}" == "image" && "${2:-}" == "inspect" ]]; then
   image_ref="${*: -1}"
   image_tag="${image_ref##*:}"
+  [[ -f "$store/${image_ref//\//_}" ]] || exit 1
   if [[ -n "${MISMATCH_IMAGE_TAG:-}" && "$image_tag" == "$MISMATCH_IMAGE_TAG" ]]; then
-    printf '%s\n' 0000000000000000000000000000000000000000
+    printf 'linux/amd64 %s\n' 0000000000000000000000000000000000000000
     exit 0
   fi
-  printf '%s\n' "${image_tag#sha-}"
+  printf 'linux/amd64 %s\n' "${image_tag#sha-}"
   exit 0
 fi
+
+if [[ " $* " == *" stop "* ]]; then touch "$store/stopped"; fi
 
 if [[ -n "${FAIL_IMAGE_TAG:-}" && "${IMAGE_TAG:-}" == "$FAIL_IMAGE_TAG" && " $* " == *" up "* ]]; then
   printf 'candidate-mutated-data\n' > /srv/apps/voyagetrack/data/pb_data/state.txt

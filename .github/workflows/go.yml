@@ -14,8 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  db-test:
-    name: db-test
+  go-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -25,6 +24,9 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.26'
+          cache-dependency-path: |
+            db/go.sum
+            plugins/*/go.sum
       - name: Install TinyGo
         run: |
           curl -fsSL "https://github.com/tinygo-org/tinygo/releases/download/v${TINYGO_VERSION}/tinygo_${TINYGO_VERSION}_amd64.deb" -o /tmp/tinygo.deb
@@ -41,9 +43,39 @@ jobs:
           git diff --exit-code
         working-directory: db
       - run: make db-vet
-      - run: make db-test
       - run: make plugins-test
       - run: make plugins-build
+
+  # Each runner gets a separate process and database. Complementary filters on
+  # the top-level name keep subtests together and include new tests by default.
+  db-suites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        filter: [run, skip]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache-dependency-path: db/go.sum
+      - run: make db-test
+        env:
+          GOFLAGS: -${{ matrix.filter }}=^Test[A-M]
+
+  db-test:
+    name: db-test
+    needs: [go-checks, db-suites]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require static checks, plugins and both backend test groups
+        run: |
+          [[ "${{ needs.go-checks.result }}" == success ]]
+          [[ "${{ needs.db-suites.result }}" == success ]]
 
   deployment-contracts:
     name: deployment-contracts
