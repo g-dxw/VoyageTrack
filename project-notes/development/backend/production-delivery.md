@@ -22,6 +22,7 @@ Use this guide for changes to `.github/workflows/`, `deploy/`, production image 
 - A push to `main` may deploy only that exact SHA. Manual workflow dispatch must resolve `refs/heads/main`, never an arbitrary ref.
 - The deploy workflow must wait for successful `go.yml` and `web.yaml` push runs for the same `main` SHA before building release images.
 - `dev` push Web feedback covers OpenAPI, types and unit tests. PRs and `main` pushes must additionally pass all isolated Playwright shards and publication acceptance under the required `test` check. Only `main` writes shared CI image caches; deployment still builds and labels the exact release after the gate.
+- `db-test` requires formatting, vet, plugin checks and both halves of the Go suite. The two runners apply `-run` and `-skip` to the same top-level pattern; together they cover all packages and tests. Local `make db-test` runs the complete suite.
 - Go, Node, TinyGo, OpenAPI generation, Docker builds, and image publication run in GitHub Actions. Production may pull only those prebuilt artifacts through the configured mainland GHCR mirrors, retag them to canonical names, and run Compose; it must not clone source, compile code, or run `docker build`.
 - Production images are `linux/amd64`, immutable by SHA tag, and must carry a revision label equal to the requested release. The server must reject a tag whose label does not match.
 - GHCR images must be anonymously readable. CI must test anonymous manifest access before SSH because the server intentionally has no long-lived registry credential.
