@@ -13,6 +13,8 @@ readonly LOCK_FILE="/run/lock/voyagetrack-deploy.lock"
 readonly BACKUP_KEEP_COUNT=7
 readonly SEARCH_IMAGE="ghcr.io/g-dxw/voyagetrack-db:meilisearch-v1.36.0"
 readonly IMAGE_MIRRORS=("ghcr.1ms.run" "ghcr.nju.edu.cn")
+# Leave time for cutover or rollback before the 45-minute Actions job ends.
+readonly PULL_BUDGET_SECONDS=2100
 
 usage() {
   echo "Usage: $0 [--restore] <40-character-lowercase-git-sha>" >&2
@@ -45,7 +47,7 @@ readonly WEB_IMAGE="ghcr.io/g-dxw/voyagetrack-web:$CANDIDATE_TAG"
 
 [[ ${EUID:-$(id -u)} -eq 0 ]] || die "must run as root"
 
-for command_name in awk curl docker flock install mktemp realpath sleep tar; do
+for command_name in awk curl docker flock install mktemp realpath sleep tar timeout; do
   command -v "$command_name" >/dev/null 2>&1 || die "required command is missing: $command_name"
 done
 
@@ -247,31 +249,45 @@ prune_old_project_images() {
   done < <(docker image ls --format '{{.Repository}}:{{.Tag}}')
 }
 
-verify_image_revision() {
-  local image_ref="$1"
-  local revision
-
-  revision=$(docker image inspect \
-    --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
-    "$image_ref") || die "could not inspect pulled image: $image_ref"
-  [[ "$revision" == "$RELEASE_SHA" ]] || die "image revision does not match requested release: $image_ref"
+matches_release() {
+  local metadata
+  metadata=$(docker image inspect \
+    --format '{{.Os}}/{{.Architecture}} {{ index .Config.Labels "org.opencontainers.image.revision" }}' \
+    "$1" 2>/dev/null) || return 1
+  [[ "$metadata" == "linux/amd64 $RELEASE_SHA" ]]
 }
 
 pull_prebuilt_image() {
   local official_ref="$1"
-  local source_path mirror mirror_ref attempt
+  local source_path mirror mirror_ref attempt remaining download_pid
   source_path="${official_ref#ghcr.io/}"
 
-  for mirror in "${IMAGE_MIRRORS[@]}"; do
-    mirror_ref="$mirror/$source_path"
-    for attempt in 1 2; do
+  # Only SHA-tagged application images can be verified without a registry.
+  if [[ "$official_ref" != "$SEARCH_IMAGE" ]] && matches_release "$official_ref"; then
+    log "reusing verified $official_ref"
+    return 0
+  fi
+
+  for attempt in 1 2; do
+    for mirror in "${IMAGE_MIRRORS[@]}"; do
+      mirror_ref="$mirror/$source_path"
+      remaining=$((pull_deadline - SECONDS))
+      (( remaining > 0 )) || die "download deadline exceeded: $official_ref"
       log "pulling $official_ref through $mirror (attempt $attempt)"
-      if docker pull --platform linux/amd64 "$mirror_ref"; then
+      timeout --kill-after=10s "${remaining}s" docker pull --platform linux/amd64 "$mirror_ref" &
+      download_pid=$!
+      trap 'kill "$download_pid" 2>/dev/null || true; wait "$download_pid" || true; exit 1' HUP INT TERM
+      if wait "$download_pid"; then
+        trap - HUP INT TERM
+        if [[ "$official_ref" != "$SEARCH_IMAGE" ]] && ! matches_release "$mirror_ref"; then
+          die "image revision or platform does not match requested release: $mirror_ref"
+        fi
         docker tag "$mirror_ref" "$official_ref"
         return 0
       fi
-      sleep $((attempt * 5))
+      trap - HUP INT TERM
     done
+    if (( attempt == 1 && SECONDS + 5 < pull_deadline )); then sleep 5; fi
   done
 
   die "could not pull prebuilt image through the configured mirrors: $official_ref"
@@ -319,12 +335,23 @@ log "validating production configuration"
 compose_for "$CANDIDATE_TAG" config --quiet
 
 log "pulling prebuilt production images for $RELEASE_SHA"
-pull_prebuilt_image "$SEARCH_IMAGE"
-pull_prebuilt_image "$DB_IMAGE"
-pull_prebuilt_image "$WEB_IMAGE"
+readonly pull_deadline=$((SECONDS + PULL_BUDGET_SECONDS))
+pull_pids=()
+for image in "$SEARCH_IMAGE" "$DB_IMAGE" "$WEB_IMAGE"; do
+  pull_prebuilt_image "$image" &
+  pull_pids+=("$!")
+done
+trap 'kill "${pull_pids[@]}" 2>/dev/null || true; wait; exit 1' HUP INT TERM
+pull_failed=0
+for pid in "${pull_pids[@]}"; do
+  wait "$pid" || pull_failed=1
+done
+trap - HUP INT TERM
+(( pull_failed == 0 )) || die "image preparation failed; running services were not stopped"
 log "validating immutable image provenance for $RELEASE_SHA"
-verify_image_revision "$DB_IMAGE"
-verify_image_revision "$WEB_IMAGE"
+for image in "$DB_IMAGE" "$WEB_IMAGE"; do
+  matches_release "$image" || die "image revision or platform does not match requested release: $image"
+done
 
 timestamp=$(date -u +%Y%m%dT%H%M%S%NZ)
 backup_path="$BACKUPS_DIR/pb_data-$timestamp-${previous_release:-initial}.tar.gz"

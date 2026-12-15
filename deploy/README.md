@@ -17,6 +17,26 @@ resolution, enforce the rule for administrators, and disable force pushes and
 branch deletion. The `check-source` job accepts only the repository's own
 `dev` branch as the pull-request head.
 
+## Fast development and full release checks
+
+- With `web` dependencies installed, run `make web-quick` for type checks and
+  unit tests without Docker. `make web-test` still runs the full local suite
+  against a disposable test stack. A `dev` push checks OpenAPI and runs
+  `web-quick`; it does not produce the protected `test` check.
+- Every PR and `main` push builds both test images once, in parallel. Four
+  Playwright shards load those same images into separate runners and databases.
+  The publication acceptance flow runs once. `test` requires all groups.
+- The release build can reuse the exact `main` build inputs from Actions and
+  the previous production images' inline cache. The Node base is digest-pinned
+  in `web/Dockerfile`; review updates alongside the existing Docker Dependabot
+  changes. A base or lockfile update can still require a large first pull.
+- The host prepares images concurrently before stopping writers. Only an
+  exact canonical SHA tag with matching revision and `linux/amd64` can bypass
+  the mirrors; the versioned search image still goes through the mirrors.
+  Downloads share a 35-minute deadline inside the 45-minute deployment job.
+  If preparation fails, rerun the deployment job for that SHA. No cutover or
+  restore is necessary for a failed download.
+
 ## Files installed on the server
 
 Install the reviewed files with root ownership:
@@ -28,6 +48,10 @@ Install the reviewed files with root ownership:
 /usr/local/sbin/voyagetrack-rollback
 /etc/sudoers.d/voyagetrack-deploy
 ```
+
+The workflow does not update these host files. For a downloader-only update,
+install just `deploy/voyagetrack-deploy` as shown below between releases. The
+running containers do not need to restart.
 
 Runtime state stays outside the repository:
 

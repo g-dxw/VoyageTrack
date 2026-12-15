@@ -21,8 +21,8 @@ db-build:
 	cd db && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o pocketbase_amd64
 
 .PHONY: db-build-docker
-db-build-docker: db-build
-	docker buildx build db/ --no-cache -t flomp/wanderer-db:latest
+db-build-docker:
+	docker buildx build db/ --load -t flomp/wanderer-db:latest
 
 ## Web
 
@@ -38,13 +38,17 @@ web-playwright-install:
 web-check:
 	cd web && npm run check
 
+.PHONY: web-quick
+web-quick: web-check
+	cd web && npm run test:unit -- --run
+
 .PHONY: web-test
 web-test:
 	cd web && npm run test
 
 .PHONY: web-build-docker
 web-build-docker:
-	docker buildx build web/ --no-cache -t flomp/wanderer-web:latest
+	docker buildx build web/ --load -t flomp/wanderer-web:latest
 
 ## Plugins
 
