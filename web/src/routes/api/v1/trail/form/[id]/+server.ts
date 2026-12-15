@@ -1,8 +1,9 @@
-import type { Trail } from "$lib/models/trail";
-import { Collection, handleError, uploadUpdate } from "$lib/util/api_util";
-import { applyGpxToForm, trailGpxFields } from "$lib/util/gpx_util";
-import { RecordIdSchema } from "$lib/models/api/base_schema";
-import { json, type RequestEvent } from "@sveltejs/kit";
+import type { Trail } from "#lib/models/trail.ts";
+import { elevationFetch, withParseSlot } from "#lib/server/parse_slot.ts";
+import { Collection, handleError, uploadUpdate } from "#lib/util/api_util.ts";
+import { applyGpxToForm, trailGpxFields } from "#lib/util/gpx_util.ts";
+import { RecordIdSchema } from "#lib/models/api/base_schema.ts";
+import type { RequestEvent } from "@sveltejs/kit";
 
 /**
  * @swagger
@@ -39,20 +40,26 @@ import { json, type RequestEvent } from "@sveltejs/kit";
  *         description: Unauthorized
  *       404:
  *         description: Not Found
+ *       413:
+ *         description: The `gpx` file is too large to parse
  *       500:
  *         description: Internal Server Error
+ *       503:
+ *         description: Too many files are waiting to be parsed
  */
 export async function POST(event: RequestEvent) {
     if (!event.locals.user) {
-        return json({ message: "Unauthorized" }, { status: 401 });
+        return Response.json({ message: "Unauthorized" }, { status: 401 });
     }
     try {
         RecordIdSchema.parse(event.params);
         const data = await event.request.formData();
-        await applyGpxToForm(data, trailGpxFields, true, event.fetch);
+        if (data.has("gpx")) {
+            await withParseSlot(() => applyGpxToForm(data, trailGpxFields, true, elevationFetch(event.fetch)));
+        }
         const r = await uploadUpdate<Trail>(event, Collection.trails, data)
         enrichRecord(r);
-        return json(r);
+        return Response.json(r);
     } catch (e) {
         return handleError(e)
     }

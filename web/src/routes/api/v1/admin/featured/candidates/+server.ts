@@ -1,4 +1,4 @@
-import { homepageAdminFailure, homepageAdminHeaders, homepageCandidates, requireHomepageEditor } from "$lib/server/homepage_admin";
+import { homepageAdminFailure, homepageAdminHeaders, homepageCandidates, requireHomepageEditor } from "#lib/server/homepage_admin.ts";
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 

@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { expect, test } from "../fixtures";
+import { fixtureAdministrator, fixtureCleanup, fixtureLogin, fixtureUser, type OperationsFixtureUser } from "./operations-fixture";
 
 const baseURL = process.env.WANDERER_TEST_BASE_URL ?? "http://localhost:3000";
 test.use({ baseURL });
@@ -50,9 +50,8 @@ for (const mobile of [false, true]) {
 
     test(`${device} signed-in settings are reachable without a navigation wall`, async ({ page, context }) => {
         if (mobile) await page.setViewportSize({ width: 375, height: 812 });
-        const username = `density${randomUUID().replaceAll("-", "").slice(0, 12)}`;
-        const password = randomUUID();
-        let userId: string | undefined;
+        const admin = await fixtureAdministrator();
+        const users: OperationsFixtureUser[] = [];
         const settingsWrites: string[] = [];
         page.on("request", request => {
             if (request.method() !== "GET" && new URL(request.url()).pathname.startsWith("/api/v1/settings")) {
@@ -60,31 +59,15 @@ for (const mobile of [false, true]) {
             }
         });
         try {
-            // This unique account is owned by this test only. Never reuse/delete
-            // the project's Test account or any human's session/records.
-            const created = await context.request.put("/api/v1/user", {
-                data: { username, email: `${username}@example.com`, password, passwordConfirm: password },
-            });
-            expect(created.ok(), "Create an isolated local UI review account").toBeTruthy();
-            const record = await created.json();
-            expect(record.username).toBe(username);
-            userId = record.id;
-            await page.goto("/login");
-            await expect(page.locator('input[type="password"]')).toBeVisible();
-            await page.locator('input[name="username"]').fill(username);
-            await page.locator('input[name="password"]').fill(password);
-            await page.getByRole("button", { name: "登录", exact: true }).click();
-            await page.waitForURL(new URL("/", baseURL).href);
+            const ordinary = await fixtureUser(admin, users, "density");
+            await fixtureLogin(page, ordinary);
             await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-            const authenticated = await context.request.get(`/api/v1/user/${userId}`);
-            expect(authenticated.ok()).toBeTruthy();
-            expect((await authenticated.json()).id).toBe(userId);
             if (!mobile) await expect(page.getByRole("button", { name: "打开用户菜单", exact: true })).toBeVisible();
 
             const metrics: { route: string; contentTop: number; contentHeight: number }[] = [];
             await page.goto("/settings/profile");
             await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-            for (const route of ["profile", "account", "privacy", "language", "notifications", "map", "export", "categories", "plugins"]) {
+            for (const route of ["profile", "account", "privacy", "language", "notifications", "map", "categories"]) {
                 if (route !== "profile") {
                     if (mobile) {
                         await page.getByRole("combobox", { name: "设置", exact: true }).selectOption(`/settings/${route}`);
@@ -108,20 +91,26 @@ for (const mobile of [false, true]) {
                 await navigation.selectOption("/settings/profile");
                 await expect(page).toHaveURL(/\/settings\/profile$/);
             }
+            await expect(page.locator('nav[aria-label="设置"] a[href="/settings/export"], nav[aria-label="设置"] a[href="/settings/plugins"]')).toHaveCount(0);
+            for (const path of ["/operations", "/trail/edit/new", "/settings/export", "/settings/plugins"]) {
+                expect((await context.request.get(path)).status(), `Ordinary user cannot open ${path}`).toBe(403);
+            }
+            const operator = await fixtureUser(admin, users, "densityop", true);
+            await fixtureLogin(page, operator);
             await page.goto("/trail/edit/new");
-            await expect(page.locator("main")).toBeVisible();
+            await expect(page).toHaveURL(new URL("/operations/new", baseURL).href);
+            await expect(page.getByTestId("operations-new-trail")).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-            await page.goto("/lists/edit/new");
-            await expect(page.locator("main")).toBeVisible();
+            await page.getByRole("textbox", { name: "轨迹名称", exact: true }).fill("Synthetic layout draft");
+            await page.getByRole("button", { name: "创建空白草稿", exact: true }).click();
+            await expect(page.getByTestId("operations-editor")).toBeVisible();
+            await expect(page.getByRole("heading", { name: "编辑轨迹介绍", exact: true })).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+            await page.screenshot({ path: `test-results/density-editor-${device}.png`, fullPage: true });
             expect(settingsWrites).toEqual([]);
         } finally {
-            if (userId) {
-                const login = await context.request.post("/api/v1/auth/login", { data: { username, password } });
-                expect(login.ok(), "Authenticate only the test-owned account for cleanup").toBeTruthy();
-                const deleted = await context.request.delete(`/api/v1/user/${userId}`);
-                expect(deleted.ok(), "Delete only the temporary local review account").toBeTruthy();
-            }
+            await page.goto("about:blank");
+            await fixtureCleanup(admin, users);
         }
     });
 }

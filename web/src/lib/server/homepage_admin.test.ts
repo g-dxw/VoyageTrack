@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PocketBase from "pocketbase";
-import { HomepageFeaturedConfigSchema } from "$lib/models/api/homepage_featured_schema";
+import { HomepageFeaturedConfigSchema } from "#lib/models/api/homepage_featured_schema.ts";
 import { GET as getConfig, PUT as putConfig } from "../../routes/api/v1/admin/featured/+server";
 import { GET as getCandidates } from "../../routes/api/v1/admin/featured/candidates/+server";
 import { load as loadAdminPage } from "../../routes/admin/featured/+page.server";

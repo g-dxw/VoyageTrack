@@ -1,7 +1,7 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
     import { page } from "$app/state";
-    import Select, { type SelectItem } from "$lib/components/base/select.svelte";
+    import Select, { type SelectItem } from "#lib/components/base/select.svelte";
     import { _ } from "svelte-i18n";
     import type { Snippet } from "svelte";
     interface Props {
@@ -10,6 +10,7 @@
 
     let { children }: Props = $props();
 
+    const canOperate = $derived(page.data.operationsPermissions?.userId === page.data.user?.id && page.data.operationsPermissions?.canOperate === true);
     const settingsLinks: SelectItem[] = $derived([
         { text: $_("profile"), value: "/settings/profile" },
         { text: $_("my-account"), value: "/settings/account" },
@@ -20,11 +21,13 @@
             value: "/settings/language",
         },
         { text: $_("notifications"), value: "/settings/notifications" },
+        { text: $_("settings-search"), value: "/settings/search" },
         { text: $_("map"), value: "/settings/map" },
         { text: $_("categories"), value: "/settings/categories" },
-        { text: $_("plugins"), value: "/settings/plugins" },
-        { text: $_("similar-trails"), value: "/settings/maintenance/similar-trails" },
-        { text: `${$_("import")}/${$_("export")}`, value: "/settings/export" },
+        ...(canOperate ? [
+            { text: $_("plugins"), value: "/settings/plugins" },
+            { text: $_("similar-trails"), value: "/settings/maintenance/similar-trails" },
+        ] : []),
         {
             text: $_("help"),
             value: "https://wanderer.to/run/installation/quick",

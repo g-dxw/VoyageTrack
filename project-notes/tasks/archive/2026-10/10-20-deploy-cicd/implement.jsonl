@@ -1,0 +1,6 @@
+{"file":"project-notes/development/backend/activitypub-proxy-secret.md","reason":"Required shared-secret and Compose fail-closed contract."}
+{"file":"project-notes/development/backend/quality-guidelines.md","reason":"Backend validation, secret hygiene, and migration review rules."}
+{"file":"project-notes/development/frontend/quality-guidelines.md","reason":"Frontend check, test, and production build requirements."}
+{"file":"project-notes/development/plugins/index.md","reason":"First-party plugin test and TinyGo build contract."}
+{"file":"project-notes/development/docs/index.md","reason":"Deployment documentation must match commands and omit secrets."}
+{"file":"project-notes/tasks/10-20-deploy-cicd/research/deployment-baseline.md","reason":"Verified GitHub, server, port, capacity, and DNS baseline."}

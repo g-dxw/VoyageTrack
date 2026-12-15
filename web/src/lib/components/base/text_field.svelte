@@ -1,6 +1,6 @@
 <script lang="ts">
     import { _ } from "svelte-i18n";
-    import { translateValidationError } from "$lib/util/validation_i18n";
+    import { translateValidationError } from "#lib/util/validation_i18n.ts";
     import type { ChangeEventHandler, FocusEventHandler, FormEventHandler } from "svelte/elements";
 
     interface Props {
@@ -10,6 +10,7 @@
         placeholder?: string;
         disabled?: boolean;
         label?: string;
+        ariaLabel?: string;
         error?: string | string[] | null;
         icon?: string;
         extraClasses?: string;
@@ -28,6 +29,7 @@
         placeholder = "",
         disabled = false,
         label = "",
+        ariaLabel,
         error = "",
         icon = "",
         extraClasses = "",
@@ -75,6 +77,7 @@
             {onfocusin}
             {onfocusout}
             {placeholder}
+            aria-label={ariaLabel}
         />
     </div>
 

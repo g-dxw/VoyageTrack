@@ -2,9 +2,9 @@
     import { page } from "$app/state";
     import RadioGroup, {
         type RadioItem,
-    } from "$lib/components/base/radio_group.svelte";
-    import type { Settings } from "$lib/models/settings";
-    import { settings_update } from "$lib/stores/settings_store";
+    } from "#lib/components/base/radio_group.svelte";
+    import type { Settings } from "#lib/models/settings.ts";
+    import { settings_update } from "#lib/stores/settings_store.ts";
     import { _ } from "svelte-i18n";
 
     let settings = $derived(page.data.settings as Settings);
@@ -105,6 +105,9 @@
     selected={settings?.privacy?.trails == "public" ? 0 : 1}
     onchange={handleTrailsSelection}
 ></RadioGroup>
+{#if settings?.privacy?.trails == "public"}
+    <p class="mt-4 text-sm text-gray-500">{$_("public-federation-hint")}</p>
+{/if}
 
 <h4 class="text-xl font-medium mt-6 mb-3">
     {$_("list", { values: { n: 2 } })}
@@ -115,3 +118,6 @@
     selected={settings?.privacy?.lists == "public" ? 0 : 1}
     onchange={handleListsSelection}
 ></RadioGroup>
+{#if settings?.privacy?.lists == "public"}
+    <p class="mt-4 text-sm text-gray-500">{$_("public-federation-hint")}</p>
+{/if}

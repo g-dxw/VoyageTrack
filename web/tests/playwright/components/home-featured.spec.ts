@@ -66,7 +66,7 @@ test("direct anonymous home has a public entry and an honest empty selection", a
     await expect(page.locator("#trails")).toContainText("目前还没有精选轨迹");
     await expect(page.getByTestId("home-featured-card")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "浏览全部轨迹", exact: true })).toHaveAttribute("href", "/trails");
-    await expect(page.locator('#get-started a[href="/login"]')).toBeVisible();
+    await expect(page.locator('#get-started a[href="/trails"]')).toBeVisible();
 });
 
 for (const mobile of [false, true]) {
@@ -106,9 +106,9 @@ for (const mobile of [false, true]) {
         await expect(cards.locator("button, input, a")).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await page.screenshot({ path: `test-results/home-featured-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
-        if (mobile) await page.locator('[data-app-header] button.fa-bars').click();
+        if (mobile) await page.getByRole("button", { name: "展开或收起导航", exact: true }).click();
         await page.getByRole("button", { name: "切换主题", exact: true }).click();
-        if (mobile) await page.locator('button.fa-close').click();
+        if (mobile) await page.getByRole("button", { name: "关闭", exact: true }).click();
         await expect(page.locator("html")).toHaveClass(/dark/);
         await expect(cards.first().locator(".featured-fallback-dark")).toBeVisible();
         await expect(cards.first().locator(".featured-fallback-light")).not.toBeVisible();

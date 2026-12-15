@@ -1,19 +1,22 @@
 <script lang="ts">
-    import { sanitizeHTML } from "$lib/util/sanitize_html";
+    import { sanitizeHTML } from "#lib/util/sanitize_html.ts";
     import { goto } from "$app/navigation";
     import { page } from "$app/state";
-    import emptyStateTrailDark from "$lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
-    import emptyStateTrailLight from "$lib/assets/svgs/empty_states/empty_state_trail_light.svg";
-    import FeedCard from "$lib/components/profile/feed_card.svelte";
-    import type { FeedItem } from "$lib/models/feed.js";
+    import { currentUser } from "#lib/stores/user_store.ts";
+    import emptyStateTrailDark from "#lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
+    import emptyStateTrailLight from "#lib/assets/svgs/empty_states/empty_state_trail_light.svg";
+    import FeedCard from "#lib/components/profile/feed_card.svelte";
+    import type { FeedItem } from "#lib/models/feed.ts";
 
-    import { profile_feed_index } from "$lib/stores/profile_store.js";
-    import { theme } from "$lib/stores/theme_store.js";
-    import { getFileURL } from "$lib/util/file_util.js";
+    import { profile_feed_index } from "#lib/stores/profile_store.ts";
+    import { theme } from "#lib/stores/theme_store.ts";
+    import { getFileURL } from "#lib/util/file_util.ts";
     import { untrack } from "svelte";
     import { _ } from "svelte-i18n";
 
     let { data } = $props();
+    const profileUser = $derived($currentUser === undefined ? data.user : $currentUser);
+    const canOperate = $derived(!!profileUser && profileUser.id === data.operationsPermissions.userId && data.operationsPermissions.canOperate);
 
     $effect(() => {
         data.feed;
@@ -97,11 +100,7 @@
             {$_("list", { values: { n: 2 } })}
         </h4>
         <div class="flex gap-x-4 overflow-x-scroll">
-            {#if !data.lists.length && data.isOwnProfile}
-                <a class="btn-primary inline-block" href="/lists/edit/new"
-                    >+ {$_("new-list")}</a
-                >
-            {:else if !data.lists.length}
+            {#if !data.lists.length}
                 <p class="w-full text-center text-gray-500 text-sm">
                     {$_("empty-lists", {
                         values: { username: data.profile.preferredUsername },
@@ -137,9 +136,9 @@
     </div>
     <div class="space-y-4">
         <h4 class="text-xl font-semibold">{$_("timeline")}</h4>
-        {#if !feed.items?.length && data.isOwnProfile}
-            <a class="btn-primary inline-block" href="/trail/edit/new"
-                >+ {$_("new-trail")}</a
+        {#if !feed.items?.length && data.isOwnProfile && canOperate}
+            <a class="btn-primary inline-flex min-h-11 items-center" href="/operations"
+                >{$_("publishing-operator-workspace")}</a
             >
         {:else if !feed.items?.length}
             <p class="w-full text-center text-gray-500 text-sm">

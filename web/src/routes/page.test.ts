@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ categories: vi.fn(), subcategories: vi.fn(), feed: vi.fn(), featured: vi.fn() }));
-vi.mock("$lib/stores/category_store", () => ({ categories_index: mocks.categories }));
-vi.mock("$lib/stores/subcategory_store", () => ({ subcategories_index: mocks.subcategories }));
-vi.mock("$lib/stores/feed_store", () => ({ feed_index: mocks.feed }));
-vi.mock("$lib/stores/trail_store", () => ({ trails_featured: mocks.featured }));
+vi.mock("#lib/stores/category_store.ts", () => ({ categories_index: mocks.categories }));
+vi.mock("#lib/stores/subcategory_store.ts", () => ({ subcategories_index: mocks.subcategories }));
+vi.mock("#lib/stores/feed_store.ts", () => ({ feed_index: mocks.feed }));
+vi.mock("#lib/stores/trail_store.ts", () => ({ trails_featured: mocks.featured }));
 import { load } from "./+page";
 
 function loadEvent(user?: { id: string }) {

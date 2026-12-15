@@ -26,7 +26,7 @@ test("uses a compact desktop type scale without shrinking controls or rem geomet
     const language = page.getByRole("combobox", { name: "语言", exact: true });
     expect(await fontSize(language)).toBe(14);
     expect((await language.boundingBox())?.height).toBe(36);
-    expect((await page.getByRole("link", { name: "登录 / 注册", exact: true }).boundingBox())?.height).toBe(40);
+    expect((await page.getByRole("link", { name: "登录", exact: true }).boundingBox())?.height).toBe(40);
     const field = page.locator('input[name="q"]');
     const fieldBounds = await field.boundingBox();
     const iconBounds = await page.locator(".hero .fa-search").boundingBox();
@@ -36,7 +36,7 @@ test("uses a compact desktop type scale without shrinking controls or rem geomet
     await page.screenshot({ path: "test-results/typography-desktop.png" });
 
     await page.goto("/login");
-    expect(await fontSize(page.locator("h4").first())).toBe(18);
+    expect(await fontSize(page.getByRole("heading", { level: 1, name: "登录", exact: true }))).toBe(22);
     expect(await fontSize(page.locator(".text-xs").first())).toBe(12);
     expect(await fontSize(page.locator('input[type="password"]').first())).toBe(15);
 });

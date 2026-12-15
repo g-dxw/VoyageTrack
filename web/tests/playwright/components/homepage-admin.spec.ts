@@ -25,8 +25,8 @@ function assertDedicatedEnvironment() {
     for (const url of [new URL(baseURL), new URL(pocketbaseURL)]) {
         expect(["localhost", "127.0.0.1", "[::1]"]).toContain(url.hostname);
     }
-    expect(new URL(pocketbaseURL).port, "Never use the existing 8090/8091 databases").toBe("8092");
-    expect(new URL(baseURL).port, "Use only the dedicated admin-fixture web process").toBe("4176");
+    expect(["8090", "8091"], "Never use an existing human-owned database").not.toContain(new URL(pocketbaseURL).port);
+    expect(Boolean(process.env.WANDERER_TEST_BASE_URL && process.env.WANDERER_TEST_POCKETBASE_URL), "Explicit origins identify the disposable admin-fixture stack").toBe(true);
     expect(Boolean(process.env.WANDERER_TEST_ADMIN_EMAIL && process.env.WANDERER_TEST_ADMIN_PASSWORD), "Disposable PB admin credentials are supplied only to native fixture requests").toBe(true);
 }
 
@@ -56,9 +56,14 @@ async function createUser(registry: FixtureUser[]) {
     return user;
 }
 
-async function createTrail(user: FixtureUser, name: string, publicTrail: boolean): Promise<FixtureTrail> {
-    const response = await user.native.post("/api/collections/trails/records", {
-        headers: { Authorization: user.token },
+async function createTrail(admin: APIRequestContext, user: FixtureUser, name: string, publicTrail: boolean): Promise<FixtureTrail> {
+    // Historical metadata is seeded by the isolated fixture administrator. A
+    // homepage editor grant must not bypass the operations review workflow.
+    const denied = await user.native.post("/api/collections/trails/records", {
+        headers: { Authorization: user.token }, data: { name, author: user.actorID, public: publicTrail },
+    });
+    expect(denied.status()).toBe(403);
+    const response = await admin.post("/api/collections/trails/records", {
         data: { name, author: user.actorID, public: publicTrail, completed: false, photos: [], distance: 4200, elevation_gain: 240, difficulty: "easy" },
     });
     expect(response.ok(), "Create only synthetic metadata routes owned by this fixture user").toBe(true);
@@ -96,9 +101,9 @@ const test = base.extend<{ fixture: Fixture }>({
             const grantID = (await granted.json()).id;
             grants.push(grantID);
             const prefix = `featured-fixture-${randomUUID().slice(0, 8)}`;
-            const first = await createTrail(ordinary, `${prefix} public ridge`, true);
-            const second = await createTrail(ordinary, `${prefix} public forest`, true);
-            const privateTrail = await createTrail(ordinary, `${prefix} private route`, false);
+            const first = await createTrail(admin, ordinary, `${prefix} public ridge`, true);
+            const second = await createTrail(admin, ordinary, `${prefix} public forest`, true);
+            const privateTrail = await createTrail(admin, ordinary, `${prefix} private route`, false);
             await use({ admin, editor, ordinary, grantID, first, second, privateTrail, prefix, configID: snapshot.id });
         } finally {
             if (testInfo.status !== testInfo.expectedStatus) {
@@ -114,12 +119,11 @@ const test = base.extend<{ fixture: Fixture }>({
                 if (![204, 404].includes(response.status())) failures.push("remove fixture editor grant");
             }
             for (const account of accounts.reverse()) {
-                const headers = { Authorization: account.token };
                 for (const id of account.trails) {
-                    const removed = await account.native.delete(`/api/collections/trails/records/${id}`, { headers });
+                    const removed = await admin.delete(`/api/collections/trails/records/${id}`);
                     if (!removed.ok()) failures.push("remove test-owned route");
                 }
-                const removed = await account.native.delete(`/api/collections/users/records/${account.id}`, { headers });
+                const removed = await admin.delete(`/api/collections/users/records/${account.id}`);
                 if (!removed.ok()) failures.push("remove test-owned user");
                 await account.native.dispose();
             }
@@ -129,7 +133,7 @@ const test = base.extend<{ fixture: Fixture }>({
     },
 });
 
-test.skip(!enabled, "Requires an explicitly provisioned disposable PB8092/Web4176 admin-fixture environment");
+test.skip(!enabled, "Requires explicit disposable homepage-admin fixture origins and administrator credentials");
 test.use({ browserErrorAllowlist: [{
     source: "console.error",
     message: /Failed to load resource: the server responded with a status of (?:403|409|503)/,
@@ -160,7 +164,7 @@ async function loginUI(page: Page, user: FixtureUser) {
 }
 async function assertAdminChrome(page: Page, english = false) {
     await expect(page.locator('[data-app-header] > a[href="/"]')).toHaveAttribute("aria-label", "VoyageTrack");
-    const about = page.locator("footer.home-footer").getByRole("link", { name: english ? "About" : "关于", exact: true });
+    const about = page.locator("footer.platform-footer").getByRole("link", { name: english ? "About" : "关于", exact: true });
     await expect(about).toBeVisible();
     await expect(about).toHaveAttribute("href", "/#about");
     const contrast = await about.evaluate(element => {
@@ -237,7 +241,7 @@ test("an editor publishes an ordered bilingual selection and private routes disa
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await expect(page.getByTestId("featured-selected-item").locator("h3")).toHaveText([fixture.second.name, fixture.first.name]);
     await expect(selected(page, fixture.first.id).getByLabel("英文推荐理由（可选）", { exact: true })).toHaveValue("A public ridge route created for automated acceptance.");
-    await page.screenshot({ path: "/Users/wangzai/.codex/visualizations/2026/10/31/01a1906f-424e-7563-9af5-f3038b2e2968/homepage-admin-desktop.png", fullPage: true });
+    await page.screenshot({ path: "test-results/homepage-admin-desktop.png", fullPage: true });
     const publicContext = await browser.newContext({ baseURL, reducedMotion: "reduce" });
     try {
         await publicContext.addCookies([{ name: "wanderer_locale", value: "zh", url: baseURL }]);
@@ -245,8 +249,8 @@ test("an editor publishes an ordered bilingual selection and private routes disa
         await publicPage.goto("/");
         await expect(publicPage.getByTestId("home-featured-card").locator("h3")).toHaveText([fixture.second.name, fixture.first.name]);
         await expect(publicPage.getByTestId("home-featured-card").first()).toContainText(privateReason);
-        const hidden = await fixture.ordinary.native.patch(`/api/collections/trails/records/${fixture.second.id}`, {
-            headers: { Authorization: fixture.ordinary.token }, data: { public: false },
+        const hidden = await fixture.admin.patch(`/api/collections/trails/records/${fixture.second.id}`, {
+            data: { public: false },
         });
         expect(hidden.ok()).toBe(true);
         await publicPage.reload();
@@ -311,7 +315,7 @@ test("mobile English dark mode keeps failed and conflicting drafts until an expl
     await loginUI(page, fixture.editor);
     await page.getByRole("button", { name: "展开或收起导航", exact: true }).click();
     await page.getByRole("button", { name: "切换主题", exact: true }).click();
-    await page.getByRole("button", { name: "展开或收起导航", exact: true }).first().click();
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
     await page.getByRole("combobox", { name: "语言", exact: true }).selectOption("en");
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.getByRole("button", { name: "Toggle navigation", exact: true }).click();
@@ -362,7 +366,7 @@ test("mobile English dark mode keeps failed and conflicting drafts until an expl
     expect(await empty.json()).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: "test-results/homepage-admin-mobile-dark.png", fullPage: true });
-    await page.screenshot({ path: "/Users/wangzai/.codex/visualizations/2026/10/31/01a1906f-424e-7563-9af5-f3038b2e2968/homepage-admin-mobile.png", fullPage: true });
+    await page.screenshot({ path: "test-results/homepage-admin-mobile.png", fullPage: true });
 });
 
 test("an empty verified candidate page still offers later pages and keeps the current draft", async ({ page, fixture }) => {

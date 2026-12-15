@@ -1,5 +1,5 @@
-import { HomepageFeaturedConfigSchema } from "$lib/models/api/homepage_featured_schema";
-import { enrichHomepageSelection, homepageAdminFailure, homepageAdminHeaders, loadHomepageAdminConfig, homepageSelectionWithTrails, requireHomepageEditor } from "$lib/server/homepage_admin";
+import { HomepageFeaturedConfigSchema } from "#lib/models/api/homepage_featured_schema.ts";
+import { enrichHomepageSelection, homepageAdminFailure, homepageAdminHeaders, loadHomepageAdminConfig, homepageSelectionWithTrails, requireHomepageEditor } from "#lib/server/homepage_admin.ts";
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 

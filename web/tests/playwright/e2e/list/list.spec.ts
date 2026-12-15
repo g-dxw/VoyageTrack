@@ -8,6 +8,9 @@ const test = base.extend<{ listsPage: ListsPage }>({
     listsPage: async ({ page }, use) => {
         const listsPage = new ListsPage(page);
         await listsPage.goto();
+        // Lists remain directly accessible but are outside the public trail navigation.
+        await expect(page).toHaveURL(/\/lists$/);
+        await expect(page.locator('#nav-bar-links [aria-current="page"]')).toHaveCount(0);
         await use(listsPage);
         await listsPage.removeAll();
     },
@@ -50,7 +53,8 @@ base('renders one shared-list layout when previewing inline rich text', async ({
     const expectedPreview = Array.from(descriptionText).slice(0, 100).join('');
 
     await listsPage.goto();
-    await listsPage.createListButton.click();
+    await expect(page).toHaveURL(/\/lists$/);
+    await listsPage.openCreateList();
     await listsPage.listFormName.fill(testListName);
     await listsPage.listFormDescription.fill(descriptionText);
     await listsPage.listFormDescription.press('ControlOrMeta+a');
@@ -97,10 +101,9 @@ base('renders one shared-list layout when previewing inline rich text', async ({
             { waitUntil: 'domcontentloaded' },
         );
 
-        // The full SSR load exposes controls before their client handlers attach.
-        // The map canvas appears after hydration and makes the interaction ready.
-        await expect(page.locator('#trail-map canvas.maplibregl-canvas')).toBeVisible();
-
+        // The direct link is server-rendered; wait for hydration before clicking.
+        await page.waitForLoadState('networkidle');
+        await expect(page.locator('#nav-bar-links [aria-current="page"]')).toHaveCount(0);
         const heading = page.getByRole('heading', { name: testListName });
         await expect(heading).toHaveCount(1);
 

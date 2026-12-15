@@ -1,17 +1,17 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
     import { page } from "$app/state";
-    import Pagination from "$lib/components/base/pagination.svelte";
-    import TrailCard from "$lib/components/trail/trail_card.svelte";
+    import Pagination from "#lib/components/base/pagination.svelte";
+    import TrailCard from "#lib/components/trail/trail_card.svelte";
     import { _ } from "svelte-i18n";
     import type { PageData } from "./$types";
 
     let { data }: { data: PageData } = $props();
 
     function paginate(nextPage: number) {
-        const url = new URL(page.url);
+        const url = new URL(page.url.href);
         url.searchParams.set("page", nextPage.toString());
-        goto(url.pathname + url.search, { keepFocus: true });
+        goto(url.pathname + url.search, { reset: false });
     }
 </script>
 

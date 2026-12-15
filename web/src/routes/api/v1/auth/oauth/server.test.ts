@@ -3,7 +3,7 @@ import PocketBase from "pocketbase";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./+server";
 
-vi.mock("$env/dynamic/private", () => ({ env: { ORIGIN: "http://localhost:5173" } }));
+vi.mock("$app/env/private", () => ({ ORIGIN: "http://localhost:5173" }));
 
 function requestEvent(body: unknown, backendResponse = Response.json({ token: "pb-token", record: { id: "user1" } })) {
     const pb = new PocketBase("https://pocketbase.test");
@@ -58,8 +58,8 @@ describe("Web OAuth proxy", () => {
 
     it("handles malformed JSON without reflecting the request", async () => {
         const { event, backendFetch } = requestEvent(payload);
-        event.request = new Request(event.request.url, { method: "POST", body: "{synthetic-code" });
-        const response = await POST(event);
+        const request = new Request(event.request.url, { method: "POST", body: "{synthetic-code" });
+        const response = await POST({ ...event, request });
         expect(response.status).toBe(400);
         expect(await response.json()).toEqual({ message: "invalid_params" });
         expect(backendFetch).not.toHaveBeenCalled();

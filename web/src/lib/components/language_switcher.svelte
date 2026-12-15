@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { defaultLocale, SUPPORTED_LOCALES } from "$lib/i18n/locales";
-    import { localePreferenceCookie } from "$lib/i18n/preference";
-    import { show_toast } from "$lib/stores/toast_store.svelte";
+    import { defaultLocale, SUPPORTED_LOCALES } from "#lib/i18n/locales.ts";
+    import { localePreferenceCookie } from "#lib/i18n/preference.ts";
+    import { show_toast } from "#lib/stores/toast_store.svelte.ts";
     import { _, locale } from "svelte-i18n";
 
     const languages = [

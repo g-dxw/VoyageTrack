@@ -1,8 +1,8 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import en from "$lib/i18n/locales/en.json";
-import zh from "$lib/i18n/locales/zh.json";
+import en from "#lib/i18n/locales/en.json";
+import zh from "#lib/i18n/locales/zh.json";
 import { translateValidationError } from "./validation_i18n";
 
 const translate = (language: "en" | "zh") => (key: string, options?: { values: Record<string, number> }) => {

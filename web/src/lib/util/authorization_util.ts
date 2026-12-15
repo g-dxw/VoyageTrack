@@ -1,11 +1,12 @@
-import { browser } from "$app/environment";
-import { env } from "$env/dynamic/public";
+import { browser } from "$app/env";
+import { PUBLIC_PRIVATE_INSTANCE } from "$app/env/public";
 
 const privateRoutes = [
   "/admin",
   "/dashboard",
+  "/operations",
   "/settings",
-  "/trail/edit/new",
+  "/trail/edit",
   "/lists/edit/new",
 ]
 
@@ -15,6 +16,7 @@ const publicRoutes = [
   "/api/v1/auth",
   "/api/v1/user",
   "/api/v1/category",
+  "/api/v1/health",
   "/api/v1/auth/oauth",
   "/register",
   "/auth",
@@ -33,7 +35,7 @@ export function isRouteProtected(url: URL | undefined) {
 
   const path = url.pathname
 
-  if (env.PUBLIC_PRIVATE_INSTANCE == "true") {
+  if (PUBLIC_PRIVATE_INSTANCE == "true") {
     return !publicRoutes.some(allowedPath =>
       path === allowedPath || path.startsWith(allowedPath + '/')
     );

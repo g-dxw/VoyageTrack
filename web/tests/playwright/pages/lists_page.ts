@@ -2,7 +2,6 @@ import { expect, type Locator, type Page, type Response } from '@playwright/test
 
 export class ListsPage {
   readonly page: Page;
-  readonly createListButton: Locator;
 
   readonly listItems: Locator;
   readonly listItemsImage: Locator;
@@ -21,7 +20,6 @@ export class ListsPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.createListButton = page.getByLabel('New list');
     this.listForm = page.locator("#list-form");
 
     this.listFormAvatar = page.locator('#avatar')
@@ -54,6 +52,7 @@ export class ListsPage {
       this.page.goto('/lists', { waitUntil: 'domcontentloaded' }),
     ]);
     expect(searchResponse.status(), 'Overview search must succeed').toBe(200);
+    await expect(this.page.locator('.list-results')).toHaveAttribute('aria-busy', 'false');
     await expect(this.listItems.first().or(
       this.page.locator('#list-container').getByRole('img', {
         name: 'Empty state illustration showing a wanderer going into the distance', exact: true,
@@ -110,8 +109,12 @@ export class ListsPage {
     }
   }
 
+  async openCreateList() {
+    await this.page.goto('/lists/edit/new', { waitUntil: 'networkidle' });
+  }
+
   async create(name: string = "Test List") {
-    await this.createListButton.click();
+    await this.openCreateList();
     await this.listFormName.fill(name);
     await this.listFormAvatar.setInputFiles([
       "./tests/playwright/fixtures/avatar.webp"

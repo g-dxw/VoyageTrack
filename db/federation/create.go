@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"pocketbase/services/routeimage"
 	"pocketbase/util"
 
 	pub "github.com/go-ap/activitypub"
@@ -98,6 +99,13 @@ func CreateTrailActivity(app core.App, ctx context.Context, trail *core.Record, 
 	}
 	recipients := append(mentions, inboxes...)
 
+	// Also deliver to peer instances.
+	instanceInboxes, err := instanceFollowerInboxes(app)
+	if err != nil {
+		return err
+	}
+	recipients = append(recipients, instanceInboxes...)
+
 	return PostActivity(app, trailAuthor, activity, recipients)
 }
 
@@ -117,6 +125,7 @@ func CreateCommentActivity(app core.App, ctx context.Context, comment *core.Reco
 	if err != nil {
 		return err
 	}
+	// No fanout for comments on private trails.
 	if !commentTrail.GetBool("public") {
 		return nil
 	}
@@ -144,7 +153,17 @@ func CreateCommentActivity(app core.App, ctx context.Context, comment *core.Reco
 
 		recipients = append(recipients, m.GetString("inbox"))
 	}
-	recipients = append(recipients, commentTrailAuthor.GetString("inbox"))
+	// Only a remote trail author needs HTTP delivery.
+	if !commentTrailAuthor.GetBool("is_local") {
+		recipients = append(recipients, commentTrailAuthor.GetString("inbox"))
+	}
+
+	// Deliver to the comment author's followers.
+	followerInboxList, err := followerInboxes(app, commentAuthor.Id)
+	if err != nil {
+		return err
+	}
+	recipients = append(recipients, followerInboxList...)
 
 	cc := pub.ItemCollection{}
 	for _, r := range recipients {
@@ -188,11 +207,21 @@ func CreateCommentActivity(app core.App, ctx context.Context, comment *core.Reco
 		return err
 	}
 
+	// Also deliver to peer instances.
+	instanceInboxes, err := instanceFollowerInboxes(app)
+	if err != nil {
+		return err
+	}
+	recipients = append(recipients, instanceInboxes...)
+
 	return PostActivity(app, commentAuthor, activity, recipients)
 
 }
 
 func CreateSummitLogActivity(app core.App, ctx context.Context, summitLog *core.Record, typ pub.ActivityVocabularyType) error {
+	if summitLog.GetBool("federation_suppressed") {
+		return nil
+	}
 
 	origin := os.Getenv("ORIGIN")
 	if origin == "" {
@@ -258,7 +287,7 @@ func CreateSummitLogActivity(app core.App, ctx context.Context, summitLog *core.
 		cc.Append(pub.IRI(inbox))
 	}
 
-	photos := summitLog.GetStringSlice("photos")
+	photos := routeimage.WithoutPlaceholder(summitLog.GetStringSlice("photos"))
 
 	gpx := ""
 	if summitLog.GetString("gpx") != "" {
@@ -331,21 +360,7 @@ func CreateSummitLogActivity(app core.App, ctx context.Context, summitLog *core.
 	logObject.CC = activity.CC
 	activity.Published = time.Now()
 
-	inboxes, err := followerInboxes(app, summitLogAuthor.Id)
-	if err != nil {
-		return err
-	}
-	recipients := append(mentions, inboxes...)
-
-	if summitLogAuthor.Id != summitLogTrailAuthor.Id {
-		recipients = append(recipients, summitLogTrailAuthor.GetString("inbox"))
-	}
-
-	err = PostActivity(app, summitLogAuthor, activity, recipients)
-	if err != nil {
-		return err
-	}
-
+	// Save the activity record before delivery.
 	record := core.NewRecord(collection)
 	record.Set("id", recordId)
 	record.Set("iri", id)
@@ -356,7 +371,28 @@ func CreateSummitLogActivity(app core.App, ctx context.Context, summitLog *core.
 	record.Set("actor", summitLogAuthor.GetString("iri"))
 	record.Set("published", time.Now())
 
-	return app.Save(record)
+	if err := app.Save(record); err != nil {
+		return err
+	}
+
+	inboxes, err := followerInboxes(app, summitLogAuthor.Id)
+	if err != nil {
+		return err
+	}
+	recipients := append(mentions, inboxes...)
+
+	if summitLogAuthor.Id != summitLogTrailAuthor.Id {
+		recipients = append(recipients, summitLogTrailAuthor.GetString("inbox"))
+	}
+
+	// Also deliver to peer instances.
+	instanceInboxes, err := instanceFollowerInboxes(app)
+	if err != nil {
+		return err
+	}
+	recipients = append(recipients, instanceInboxes...)
+
+	return PostActivity(app, summitLogAuthor, activity, recipients)
 }
 
 func CreateListActivity(app core.App, list *core.Record, typ pub.ActivityVocabularyType) error {
@@ -402,16 +438,7 @@ func CreateListActivity(app core.App, list *core.Record, typ pub.ActivityVocabul
 		return err
 	}
 
-	recipients, err := followerInboxes(app, listAuthor.Id)
-	if err != nil {
-		return err
-	}
-
-	err = PostActivity(app, listAuthor, activity, recipients)
-	if err != nil {
-		return err
-	}
-
+	// Save the activity record before delivery.
 	record := core.NewRecord(collection)
 	record.Set("id", activityRecordId)
 	record.Set("iri", id)
@@ -422,10 +449,29 @@ func CreateListActivity(app core.App, list *core.Record, typ pub.ActivityVocabul
 	record.Set("actor", author)
 	record.Set("published", time.Now())
 
-	return app.Save(record)
+	if err := app.Save(record); err != nil {
+		return err
+	}
+
+	recipients, err := followerInboxes(app, listAuthor.Id)
+	if err != nil {
+		return err
+	}
+
+	// Also deliver to peer instances.
+	instanceInboxes, err := instanceFollowerInboxes(app)
+	if err != nil {
+		return err
+	}
+	recipients = append(recipients, instanceInboxes...)
+
+	return PostActivity(app, listAuthor, activity, recipients)
 }
 
 func ProcessCreateOrUpdateActivity(app core.App, actor *core.Record, recipient *core.Record, activity pub.Activity) error {
+	if pub.IsNil(activity.Object) {
+		return fmt.Errorf("activity has no object")
+	}
 
 	var err error
 	switch util.ObjectKindFromIRI(activity.Object.GetID().String()) {
@@ -450,14 +496,24 @@ func ProcessCreateOrUpdateActivity(app core.App, actor *core.Record, recipient *
 }
 
 func processCreateOrUpdateTrailActivity(activity pub.Activity, app core.App, actor *core.Record, recipient *core.Record) error {
-	trail, err := util.TrailFromActivity(activity, app, actor)
+	trail, storedElsewhere, err := util.TrailFromConcurrentActivity(activity, app, actor)
 	if err != nil {
 		return err
 	}
 
-	_, err = util.InsertIntoFeed(app, recipient.Id, actor.Id, trail.Id, util.TrailFeed)
-	if err != nil {
-		return err
+	if recipient != nil && !isLocalInstanceRecipient(recipient) {
+		if _, err := util.InsertIntoFeed(app, recipient.Id, actor.Id, trail.Id, util.TrailFeed); err != nil {
+			return err
+		}
+	}
+
+	// Among parallel deliveries of the same activity, only the delivery
+	// that stored the trail notifies the mentioned accounts, and of later
+	// deliveries of it to another inbox, none does. A local author's
+	// activity is delivered to each mentioned account's inbox in turn and
+	// notifies only that account.
+	if storedElsewhere || (!actor.GetBool("is_local") && !claimMentionNotifications(app, activity)) {
+		return nil
 	}
 
 	trailObject, err := pub.ToObject(activity.Object)
@@ -469,7 +525,7 @@ func processCreateOrUpdateTrailActivity(activity pub.Activity, app core.App, act
 		if t.GetType() == pub.MentionType {
 			mention := t.(*pub.Mention)
 			mentionedActor, err := app.FindFirstRecordByData("activitypub_actors", "iri", mention.Href.GetID().String())
-			if err != nil {
+			if err != nil || (actor.GetBool("is_local") && (recipient == nil || mentionedActor.GetString("inbox") != recipient.GetString("inbox"))) {
 				continue
 			}
 			notification := util.Notification{
@@ -488,10 +544,44 @@ func processCreateOrUpdateTrailActivity(activity pub.Activity, app core.App, act
 	return nil
 }
 
+// Older peers put addressing only on the activity. Each absent object
+// address field may inherit its matching activity field; an explicit object
+// recipient list remains authoritative, including an explicitly empty list.
+func inboundCommentIsPublic(activity pub.Activity, object *pub.Object) bool {
+	to, cc := object.To, object.CC
+	if to == nil {
+		to = activity.To
+	}
+	if cc == nil {
+		cc = activity.CC
+	}
+	for _, recipients := range []pub.ItemCollection{to, cc} {
+		for _, recipient := range recipients {
+			if recipient == nil {
+				continue
+			}
+			switch recipient.GetID().String() {
+			case pub.PublicNS.String(), "as:Public", "Public":
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func processCreateOrUpdateCommentActivity(activity pub.Activity, app core.App, actor *core.Record) error {
 
 	commentObject, err := pub.ToObject(activity.Object)
 	if err != nil {
+		return err
+	}
+	if !inboundCommentIsPublic(activity, commentObject) {
+		return fmt.Errorf("comment is not publicly addressed")
+	}
+	if actor.GetBool("is_local") {
+		return nil
+	}
+	if err := validateInboundObjectAuthor(actor, commentObject); err != nil {
 		return err
 	}
 
@@ -519,23 +609,15 @@ func processCreateOrUpdateCommentActivity(activity pub.Activity, app core.App, a
 		return err
 	}
 
-	// no need to do anything else if the actor is local
-	if actor.GetBool("is_local") {
-		return nil
+	record, newComment, err := remoteObjectRecord(app, "comments", commentObject.ID.String(), actor, trail.Id)
+	if err != nil {
+		return err
 	}
 
-	record, err := app.FindFirstRecordByData("comments", "iri", commentObject.ID.String())
-	if err != nil {
-		if err == sql.ErrNoRows {
-			collection, err := app.FindCollectionByNameOrId("comments")
-			if err != nil {
-				return err
-			}
-
-			record = core.NewRecord(collection)
-		} else {
-			return err
-		}
+	// A peer's comment reaches a user inbox and the instance inbox. A Create of
+	// one that is already stored changes nothing; edits arrive as Updates.
+	if !newComment && activity.Type == pub.CreateType {
+		return nil
 	}
 
 	record.Set("iri", commentObject.ID.String())
@@ -547,6 +629,12 @@ func processCreateOrUpdateCommentActivity(activity pub.Activity, app core.App, a
 	err = app.Save(record)
 	if err != nil {
 		return err
+	}
+
+	// Each Create or Update notifies once, through whichever inbox it reaches
+	// first.
+	if !claimMentionNotifications(app, activity) {
+		return nil
 	}
 
 	// send notifications to all mentioned actors
@@ -595,6 +683,15 @@ func processCreateOrUpdateSummitLogActivity(activity pub.Activity, app core.App,
 	if err != nil {
 		return err
 	}
+	if actor.GetBool("is_local") {
+		return nil
+	}
+	if err := validateInboundObjectAuthor(actor, logObject); err != nil {
+		return err
+	}
+	if logObject.InReplyTo == nil {
+		return fmt.Errorf("error processing summit log: InReplyTo empty")
+	}
 
 	trail, err := app.FindFirstRecordByData("trails", "iri", logObject.InReplyTo.GetID().String())
 	// if the trail is not present on this instance fetch it
@@ -614,25 +711,15 @@ func processCreateOrUpdateSummitLogActivity(activity pub.Activity, app core.App,
 		return err
 	}
 
-	// no need to do anything else if the actor is local
-	if actor.GetBool("is_local") {
-		return nil
+	record, newSummitLog, err := remoteObjectRecord(app, "summit_logs", logObject.ID.String(), actor, trail.Id)
+	if err != nil {
+		return err
 	}
 
-	newSummitLog := false
-	record, err := app.FindFirstRecordByData("summit_logs", "iri", logObject.ID.String())
-	if err != nil {
-		if err == sql.ErrNoRows {
-			collection, err := app.FindCollectionByNameOrId("summit_logs")
-			if err != nil {
-				return err
-			}
-
-			record = core.NewRecord(collection)
-			newSummitLog = true
-		} else {
-			return err
-		}
+	// A peer's summit log reaches a user inbox and the instance inbox. A Create of
+	// one that is already stored changes nothing; edits arrive as Updates.
+	if !newSummitLog && activity.Type == pub.CreateType {
+		return nil
 	}
 
 	var distance, duration, elevation_gain, elevation_loss float64
@@ -647,15 +734,19 @@ func processCreateOrUpdateSummitLogActivity(activity pub.Activity, app core.App,
 			continue
 		}
 		content := tagObj.Content.First().Value.String()
+		if len(content) == 0 {
+			continue
+		}
+		numeric := content[:len(content)-1] // strip the unit suffix
 		switch tagObj.Name.First().Value.String() {
 		case "elevation_gain":
-			elevation_gain, err = strconv.ParseFloat(content[:len(content)-1], 64)
+			elevation_gain, err = strconv.ParseFloat(numeric, 64)
 		case "elevation_loss":
-			elevation_loss, err = strconv.ParseFloat(content[:len(content)-1], 64)
+			elevation_loss, err = strconv.ParseFloat(numeric, 64)
 		case "duration":
-			duration, err = strconv.ParseFloat(content[:len(content)-1], 64)
+			duration, err = strconv.ParseFloat(numeric, 64)
 		case "distance":
-			distance, err = strconv.ParseFloat(content[:len(content)-1], 64)
+			distance, err = strconv.ParseFloat(numeric, 64)
 		}
 		if err != nil {
 			continue
@@ -679,17 +770,28 @@ func processCreateOrUpdateSummitLogActivity(activity pub.Activity, app core.App,
 		}
 
 		photoURLs := []string{}
+		photoLimit := util.RemotePhotoLimit(app, "summit_logs")
+		ignoredPhotos := 0
 		gpxURL := ""
 		for _, a := range attachments.Collection() {
 			attachment, err := pub.ToObject(a)
-			if err != nil {
+			// An attachment without a URL has nothing to download.
+			if err != nil || attachment == nil || pub.IsNil(attachment.URL) {
 				continue
 			}
 			if attachment.Type == pub.DocumentType && attachment.MediaType == "application/xml+gpx" {
 				gpxURL = attachment.URL.GetLink().String()
 			} else if attachment.Type == pub.ImageType {
+				if len(photoURLs) >= photoLimit {
+					ignoredPhotos++
+					continue
+				}
 				photoURLs = append(photoURLs, attachment.URL.GetLink().String())
 			}
+		}
+		if ignoredPhotos > 0 {
+			app.Logger().Info("ignoring remote summit log photos past the collection limit",
+				"iri", logObject.ID.String(), "limit", photoLimit, "ignored", ignoredPhotos)
 		}
 
 		if len(photoURLs) == 0 {
@@ -697,7 +799,8 @@ func processCreateOrUpdateSummitLogActivity(activity pub.Activity, app core.App,
 		} else {
 			photos := []*filesystem.File{}
 			for _, purl := range photoURLs {
-				photo, err := filesystem.NewFileFromURL(context.Background(), purl)
+				photo, cleanup, err := util.DownloadRemoteFile(context.Background(), purl, util.RemoteFileLimit(record, "photos", util.RemotePhotoMaxBytes))
+				defer cleanup()
 				if err != nil {
 					continue
 				}
@@ -710,7 +813,8 @@ func processCreateOrUpdateSummitLogActivity(activity pub.Activity, app core.App,
 		}
 
 		if gpxURL != "" {
-			gpx, err := filesystem.NewFileFromURL(context.Background(), gpxURL)
+			gpx, cleanup, err := util.DownloadRemoteFile(context.Background(), gpxURL, util.RemoteFileLimit(record, "gpx", util.RemoteGPXMaxBytes))
+			defer cleanup()
 			if err != nil {
 				return err
 			}
@@ -723,6 +827,12 @@ func processCreateOrUpdateSummitLogActivity(activity pub.Activity, app core.App,
 	err = app.Save(record)
 	if err != nil {
 		return err
+	}
+
+	// Each Create or Update notifies once, through whichever inbox it reaches
+	// first.
+	if !claimMentionNotifications(app, activity) {
+		return nil
 	}
 
 	// send notifications to all mentioned actors
@@ -771,12 +881,13 @@ func processCreateOrUpdateListActivity(activity pub.Activity, app core.App, acto
 		return err
 	}
 
-	_, err = util.InsertIntoFeed(app, recipient.Id, actor.Id, list.Id, util.ListFeed)
-	if err != nil {
-		return err
+	if recipient != nil && !isLocalInstanceRecipient(recipient) {
+		if _, err := util.InsertIntoFeed(app, recipient.Id, actor.Id, list.Id, util.ListFeed); err != nil {
+			return err
+		}
 	}
 
-	return err
+	return nil
 }
 
 // fetchTrailObject is util.TrailObjectFromIRI, replaceable in tests.
@@ -792,20 +903,9 @@ var fetchTrailObject = util.TrailObjectFromIRI
 // Wanderer trail is always its author's, and a host naming an actor
 // elsewhere would otherwise file content under a stranger's name.
 func fetchTrail(app core.App, sender *core.Record, iri string) (*core.Record, error) {
-	trailObject, err := fetchTrailObject(iri)
+	trailObject, authorIRI, err := fetchAttributedTrail(iri)
 	if err != nil {
 		return nil, err
-	}
-
-	var authorIRI string
-	if trailObject.AttributedTo != nil {
-		authorIRI = trailObject.AttributedTo.GetLink().String()
-	}
-	if authorIRI == "" {
-		return nil, fmt.Errorf("trail %s is attributed to nobody", iri)
-	}
-	if !sameHost(authorIRI, iri) {
-		return nil, fmt.Errorf("trail %s is attributed to %s on another host", iri, authorIRI)
 	}
 
 	author := sender
@@ -824,6 +924,60 @@ func fetchTrail(app core.App, sender *core.Record, iri string) (*core.Record, er
 
 	activity := pub.ActivityNew(pub.IRI("new"), pub.CreateType, trailObject)
 	return util.TrailFromActivity(*activity, app, author)
+}
+
+// fetchAttributedTrail fetches the trail at iri from its host and returns it
+// with its author's IRI. The host must serve it under iri and attribute it to
+// an actor on that same host.
+func fetchAttributedTrail(iri string) (*pub.Object, string, error) {
+	trailObject, err := fetchTrailObject(iri)
+	if err != nil {
+		return nil, "", err
+	}
+	if trailObject.ID.String() != iri {
+		return nil, "", fmt.Errorf("origin returned %q instead of %q", trailObject.ID.String(), iri)
+	}
+
+	var authorIRI string
+	if trailObject.AttributedTo != nil {
+		authorIRI = trailObject.AttributedTo.GetLink().String()
+	}
+	if authorIRI == "" {
+		return nil, "", fmt.Errorf("trail %s is attributed to nobody", iri)
+	}
+	if !sameHost(authorIRI, iri) {
+		return nil, "", fmt.Errorf("trail %s is attributed to %s on another host", iri, authorIRI)
+	}
+	return trailObject, authorIRI, nil
+}
+
+// remoteObjectRecord returns the record a remote actor's Create or Update
+// writes to, or a new one if iri is unknown. The object must live on the
+// actor's host, and an existing record must already belong to the actor, so a
+// remote actor can neither overwrite local records nor another actor's.
+func remoteObjectRecord(app core.App, collection, iri string, actor *core.Record, trailID string) (record *core.Record, isNew bool, err error) {
+	record, err = app.FindFirstRecordByData(collection, "iri", iri)
+	if err == nil {
+		if !inboundRecordCanUpdate(app, record, actor, trailID) {
+			return nil, false, fmt.Errorf("actor %s is not the author of %s %s", actor.GetString("iri"), collection, iri)
+		}
+		return record, false, nil
+	}
+	if err != sql.ErrNoRows {
+		return nil, false, err
+	}
+
+	col, err := app.FindCollectionByNameOrId(collection)
+	if err != nil {
+		return nil, false, err
+	}
+	return core.NewRecord(col), true, nil
+}
+
+// isLocalInstanceRecipient reports whether r is this instance's own instance
+// actor. It receives federated content but has no personal feed.
+func isLocalInstanceRecipient(r *core.Record) bool {
+	return r != nil && r.GetString("actor_type") == "instance" && r.GetBool("is_local")
 }
 
 func sameHost(a, b string) bool {
@@ -875,4 +1029,27 @@ func ActorsFromMentions(app core.App, ctx context.Context, htmlStr string) ([]*c
 	}
 
 	return actors, nil
+}
+
+// The signer writes only objects from its own origin and attribution.
+func validateInboundObjectAuthor(actor *core.Record, object *pub.Object) error {
+	return util.ValidateRemoteObjectAuthor(actor, object.ID.String(), object.AttributedTo)
+}
+
+func inboundRecordCanUpdate(app core.App, record, actor *core.Record, trail string) bool {
+	if actor.GetBool("is_local") || util.RecordHasLocalIdentity(app, record) || record.GetString("trail") != trail || !sameHost(record.GetString("iri"), actor.GetString("iri")) {
+		return false
+	}
+	stored, err := app.FindRecordById("activitypub_actors", record.GetString("author"))
+	if err != nil || stored.GetBool("is_local") {
+		return false
+	}
+	if record.GetString("author") == actor.Id {
+		return true
+	}
+	if record.Collection().Name != "summit_logs" || sameHost(stored.GetString("iri"), record.GetString("iri")) {
+		return false
+	}
+	parent, err := app.FindRecordById("trails", trail)
+	return err == nil && parent.GetString("author") == stored.Id
 }

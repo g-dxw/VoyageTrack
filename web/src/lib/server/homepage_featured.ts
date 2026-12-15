@@ -1,8 +1,8 @@
-import type { FeaturedTrail } from "$lib/models/featured_trail";
-import type { HomepageFeaturedEntry } from "$lib/models/homepage_featured";
-import { HomepageFeaturedPublicSchema } from "$lib/models/api/homepage_featured_schema";
-import type { Trail } from "$lib/models/trail";
-import { Collection } from "$lib/util/api_util";
+import type { FeaturedTrail } from "#lib/models/featured_trail.ts";
+import type { HomepageFeaturedEntry } from "#lib/models/homepage_featured.ts";
+import { HomepageFeaturedPublicSchema } from "#lib/models/api/homepage_featured_schema.ts";
+import type { Trail } from "#lib/models/trail.ts";
+import { Collection } from "#lib/util/api_util.ts";
 import PocketBase, { ClientResponseError } from "pocketbase";
 
 export function homepageFeaturedTrail(trail: Trail, entry: HomepageFeaturedEntry): FeaturedTrail | undefined {

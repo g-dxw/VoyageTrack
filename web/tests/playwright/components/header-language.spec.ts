@@ -31,14 +31,14 @@ test("switches immediately, keeps the browser preference across refresh and navi
     const renderedEnglish = await context.request.get("/");
     expect(await renderedEnglish.text()).toContain("<title>Home | VoyageTrack</title>");
     await page.goto("/login");
-    await expect(page).toHaveTitle("Login | wanderer");
+    await expect(page).toHaveTitle("Login | VoyageTrack");
     // The password type is applied by TextField's client action, unlike the
     // initial SSR title. Wait for hydration before changing another control.
     await expect(page.locator('input[type="password"]')).toBeVisible();
     await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("zh");
-    await expect(page).toHaveTitle("登录 | wanderer");
+    await expect(page).toHaveTitle("登录 | VoyageTrack");
     await page.reload();
-    await expect(page).toHaveTitle("登录 | wanderer");
+    await expect(page).toHaveTitle("登录 | VoyageTrack");
     const cookie = (await context.cookies()).find(cookie => cookie.name === "wanderer_locale");
     expect(cookie).toMatchObject({ value: "zh", path: "/", sameSite: "Lax", httpOnly: false });
     expect(accountWrites).toEqual([]);
@@ -62,7 +62,8 @@ test("keeps language selection visible and usable in the mobile header", async (
     await expect(page.getByRole("button", { name: "Toggle navigation", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("zh");
-    await page.screenshot({ path: "test-results/header-language-mobile.png" });
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await page.screenshot({ path: "test-results/header-language-mobile.png", animations: "disabled" });
 });
 
 test("serializes a switch while a new language bundle loads", async ({ page, context }) => {

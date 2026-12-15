@@ -1,8 +1,8 @@
-import { HomepageEditorPermissionSchema, HomepageFeaturedConfigSchema } from "$lib/models/api/homepage_featured_schema";
-import type { FeaturedTrail } from "$lib/models/featured_trail";
-import type { HomepageFeaturedAdminConfig, HomepageFeaturedConfig } from "$lib/models/homepage_featured";
-import type { Trail } from "$lib/models/trail";
-import { Collection } from "$lib/util/api_util";
+import { HomepageEditorPermissionSchema, HomepageFeaturedConfigSchema } from "#lib/models/api/homepage_featured_schema.ts";
+import type { FeaturedTrail } from "#lib/models/featured_trail.ts";
+import type { HomepageFeaturedAdminConfig, HomepageFeaturedConfig } from "#lib/models/homepage_featured.ts";
+import type { Trail } from "#lib/models/trail.ts";
+import { Collection } from "#lib/util/api_util.ts";
 import { error, isHttpError, json, redirect, type RequestEvent } from "@sveltejs/kit";
 import PocketBase, { ClientResponseError, type ListResult } from "pocketbase";
 import { loadHomepageFeaturedTrails } from "./homepage_featured";

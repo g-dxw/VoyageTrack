@@ -5,11 +5,11 @@
     import { onDestroy, onMount, tick } from "svelte";
     import * as THREE from "three";
     import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-    import type { SandboxBounds } from "$lib/util/sandbox_util";
-    import { sanitizeWaypointHTML } from "$lib/util/sanitize_html";
-    import type { Waypoint } from "$lib/models/waypoint";
+    import type { SandboxBounds } from "#lib/util/sandbox_util.ts";
+    import { sanitizeWaypointHTML } from "#lib/util/sanitize_html.ts";
+    import type { Waypoint } from "#lib/models/waypoint.ts";
     import { _ } from "svelte-i18n";
-    import { mapStyleLabel } from "$lib/util/map_i18n";
+    import { mapStyleLabel } from "#lib/util/map_i18n.ts";
 
     interface Props {
         map?: M.Map | null;

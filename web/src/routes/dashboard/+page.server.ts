@@ -1,5 +1,5 @@
-import type { Trail } from "$lib/models/trail";
-import { Collection } from "$lib/util/api_util";
+import type { Trail } from "#lib/models/trail.ts";
+import { Collection } from "#lib/util/api_util.ts";
 import { isRedirect, redirect } from "@sveltejs/kit";
 import type { ListResult } from "pocketbase";
 import type { PageServerLoad } from "./$types";

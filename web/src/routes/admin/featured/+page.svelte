@@ -1,16 +1,16 @@
 <script lang="ts">
-    import Button from "$lib/components/base/button.svelte";
-    import Pagination from "$lib/components/base/pagination.svelte";
-    import TextField from "$lib/components/base/text_field.svelte";
-    import type { FeaturedTrail, FeaturedTrailReason } from "$lib/models/featured_trail";
+    import Button from "#lib/components/base/button.svelte";
+    import Pagination from "#lib/components/base/pagination.svelte";
+    import TextField from "#lib/components/base/text_field.svelte";
+    import type { FeaturedTrail, FeaturedTrailReason } from "#lib/models/featured_trail.ts";
     import {
         MAX_HOMEPAGE_FEATURED,
         MAX_HOMEPAGE_REASON,
         type HomepageFeaturedAdminConfig,
         type HomepageFeaturedEntry,
         type HomepageFeaturedSelection,
-    } from "$lib/models/homepage_featured";
-    import { getFileURL, isVideoURL } from "$lib/util/file_util";
+    } from "#lib/models/homepage_featured.ts";
+    import { getFileURL, isVideoURL } from "#lib/util/file_util.ts";
     import type { ListResult } from "pocketbase";
     import { onDestroy, untrack } from "svelte";
     import { _ } from "svelte-i18n";

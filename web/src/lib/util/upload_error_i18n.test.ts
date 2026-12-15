@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import en from "$lib/i18n/locales/en.json";
-import zh from "$lib/i18n/locales/zh.json";
+import en from "#lib/i18n/locales/en.json";
+import zh from "#lib/i18n/locales/zh.json";
 import { uploadErrorMessageKey } from "./upload_error_i18n";
 
 describe("uploadErrorMessageKey", () => {

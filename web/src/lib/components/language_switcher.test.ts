@@ -1,7 +1,7 @@
 import { render } from "svelte/server";
 import { addMessages, init, locale } from "svelte-i18n";
 import { beforeAll, describe, expect, it } from "vitest";
-import { SUPPORTED_LOCALES } from "$lib/i18n/locales";
+import { SUPPORTED_LOCALES } from "#lib/i18n/locales.ts";
 import LanguageSwitcher from "./language_switcher.svelte";
 
 beforeAll(() => {

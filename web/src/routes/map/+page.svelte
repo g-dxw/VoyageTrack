@@ -1,39 +1,40 @@
 <script lang="ts">
-    import { browser } from "$app/environment";
-    import { goto } from "$app/navigation";
+    import { browser } from "$app/env";
+    import { goto, replaceState } from "$app/navigation";
     import { page } from "$app/state";
-    import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "$lib/config/map";
+    import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "#lib/config/map.ts";
     import Search, {
         type SearchItem,
-    } from "$lib/components/base/search.svelte";
-    import type { SelectItem } from "$lib/components/base/select.svelte";
-    import Select from "$lib/components/base/select.svelte";
-    import SkeletonCard from "$lib/components/base/skeleton_card.svelte";
-    import EmptyStateSearch from "$lib/components/empty_states/empty_state_search.svelte";
-    import MapWithElevationMaplibre from "$lib/components/trail/map_with_elevation_maplibre.svelte";
-    import TrailCard from "$lib/components/trail/trail_card.svelte";
-    import TrailFilterPanel from "$lib/components/trail/trail_filter_panel.svelte";
-    import type { Settings } from "$lib/models/settings";
+    } from "#lib/components/base/search.svelte";
+    import type { SelectItem } from "#lib/components/base/select.svelte";
+    import Select from "#lib/components/base/select.svelte";
+    import SkeletonCard from "#lib/components/base/skeleton_card.svelte";
+    import EmptyStateSearch from "#lib/components/empty_states/empty_state_search.svelte";
+    import MapWithElevationMaplibre from "#lib/components/trail/map_with_elevation_maplibre.svelte";
+    import TrailCard from "#lib/components/publishing/trail_card.svelte";
+    import { publicMapFilter } from "#lib/components/publishing/plaza_query.ts";
+    import TrailFilterPanel from "#lib/components/trail/trail_filter_panel.svelte";
+    import type { Settings } from "#lib/models/settings.ts";
     import {
         defaultTrailSearchAttributes,
         type Trail,
         type TrailBoundingBox,
         type TrailFilter,
         type TrailSearchResult,
-    } from "$lib/models/trail";
-    import { categories } from "$lib/stores/category_store";
+    } from "#lib/models/trail.ts";
+    import { categories } from "#lib/stores/category_store.ts";
     import {
         searchMulti,
-        type ListSearchResult,
         type LocationSearchResult,
-    } from "$lib/stores/search_store";
-    import { trails_search_bounding_box } from "$lib/stores/trail_store";
-    import { getIconForLocation } from "$lib/util/icon_util";
+    } from "#lib/stores/search_store.ts";
+    import { trails_search_filter, trails_search_map_data } from "#lib/stores/trail_store.ts";
+    import { getIconForLocation } from "#lib/util/icon_util.ts";
     import type { Snapshot } from "@sveltejs/kit";
     import type { FeatureCollection } from "geojson";
     import * as M from "maplibre-gl";
     import { _ } from "svelte-i18n";
     import { slide } from "svelte/transition";
+    import { onDestroy, untrack } from "svelte";
 
     let trails: Trail[] = $state([]);
     let mapTrails: Trail[] = $state([]);
@@ -46,10 +47,12 @@
     let showFilter: boolean = $state(false);
     let showMap: boolean = $state(true);
 
-    let filter: TrailFilter = $state(page.data.filter);
+    let filter: TrailFilter = $state(untrack(() => publicMapFilter(page.data.filter)));
     const maxBoundingBox: TrailBoundingBox = page.data.boundingBox;
     const settings: Settings = page.data.settings;
 
+    let mapError = $state(false);
+    let searchError = $state(false);
     let loading: boolean = $state(true);
     let loadingNextPage: boolean = false;
 
@@ -66,7 +69,6 @@
         { text: $_("difficulty"), value: "difficulty" },
         { text: $_("elevation-gain"), value: "elevation_gain" },
         { text: $_("elevation-loss"), value: "elevation_loss" },
-        { text: $_("likes"), value: "like_count" },
         { text: $_("creation-date"), value: "created" },
         { text: $_("date"), value: "date" },
     ];
@@ -74,23 +76,20 @@
     export const snapshot: Snapshot<TrailFilter> = {
         capture: () => filter,
         restore: (value) => {
-            filter = value;
+            filter = publicMapFilter(value);
             handleFilterUpdate();
         },
     };
 
     async function search(q: string) {
+        try {
         const r = await searchMulti({
             queries: [
                 {
                     indexUid: "trails",
                     attributesToRetrieve: defaultTrailSearchAttributes,
                     q: q,
-                    limit: 3,
-                },
-                {
-                    indexUid: "lists",
-                    q: q,
+                    filter: "public = true",
                     limit: 3,
                 },
                 {
@@ -107,27 +106,20 @@
             value: `@${t.author_name}${t.domain ? `@${t.domain}` : ""}/${t.id}`,
             icon: "route",
         }));
-        const listItems = (r[1]?.hits || []).map((t: ListSearchResult) => ({
-            text: t.name,
-            description: `${$_("list", { values: { n: 1 } })}, ${t.trails} ${$_("trail", { values: { n: t.trails } })}`,
-            value: t.id,
-            icon: "layer-group",
-        }));
-        const cityItems = (r[2]?.hits || []).map((c: LocationSearchResult) => ({
+        const cityItems = (r[1]?.hits || []).map((c: LocationSearchResult) => ({
             text: c.name,
             description: c.description,
             value: c,
             icon: getIconForLocation(c),
         }));
 
-        searchDropdownItems = [...trailItems, ...listItems, ...cityItems];
+        searchDropdownItems = [...trailItems, ...cityItems];
+        } catch { searchDropdownItems = []; searchError = true; }
     }
 
     function handleSearchClick(item: SearchItem) {
         if (item.icon == "route") {
             goto(`/map/trail/${item.value}`);
-        } else if (item.icon == "layer-group") {
-            goto(`/lists?list=${item.value}`);
         } else {
             map?.setCenter([item.value.lon, item.value.lat]);
             map?.setZoom(14);
@@ -148,28 +140,28 @@
             loading = true;
         }
 
-        const trailsInBox = await trails_search_bounding_box(
-            northEast,
-            southWest,
-            filter,
-            pagination.page,
-            map?.getZoom(),
-            50,
-            loadMapData,
-        );
+        searchError = false;
+        try {
+            const query = publicMapFilter(filter);
+            const [result, mapData] = await Promise.all([
+                trails_search_filter(query, pagination.page, 50, fetch, { northEast, southWest }),
+                loadMapData ? trails_search_map_data(northEast, southWest, query, map?.getZoom()) : undefined,
+            ]);
+            if (requestId !== searchRequestId) return false;
 
-        if (requestId !== searchRequestId) {
+            pagination.totalPages = result.totalPages;
+            const visible = result.items.filter(trail => trail.public === true);
+            trails = reset ? visible : [...trails, ...visible];
+            if (mapData) {
+                mapTrails = mapData.mapTrails.filter(trail => trail.public === true);
+                clusters = mapData.clusters;
+            }
+            loading = false;
+            return true;
+        } catch {
+            if (requestId === searchRequestId) { searchError = true; loading = false; }
             return false;
         }
-
-        pagination.totalPages = trailsInBox.totalPages;
-        trails = trailsInBox.trails;
-        if (loadMapData) {
-            mapTrails = trailsInBox.mapTrails;
-            clusters = trailsInBox.clusters;
-        }
-        loading = false;
-        return true;
     }
 
     function handleTrailCardMouseEnter(trail: Trail) {
@@ -202,6 +194,7 @@
     }
 
     async function handleFilterUpdate() {
+        filter = publicMapFilter(filter);
         if (!map) {
             return;
         }
@@ -210,7 +203,13 @@
     }
 
     let moveTimeout: ReturnType<typeof setTimeout> | undefined;
-    async function handleMapMove() {
+    onDestroy(() => {
+        clearTimeout(moveTimeout);
+        // A late area search must not rewrite the next page's URL.
+        searchRequestId += 1;
+    });
+
+    function handleMapMove() {
         if (!map) {
             return;
         }
@@ -219,7 +218,8 @@
             clearTimeout(moveTimeout);
         }
         moveTimeout = setTimeout(async () => {
-            const bounds = map!.getBounds();
+            if (!map) return;
+            const bounds = map.getBounds();
             const west = bounds.getWest();
             const east = bounds.getEast();
             const north = bounds.getNorth();
@@ -249,20 +249,19 @@
                 return;
             }
 
-            page.url.searchParams.set("tl_lat", north.toString());
-            page.url.searchParams.set("tl_lon", east.toString());
-            page.url.searchParams.set("br_lat", south.toString());
-            page.url.searchParams.set("br_lon", west.toString());
+            const url = new URL(page.url.href);
+            url.searchParams.set("tl_lat", north.toString());
+            url.searchParams.set("tl_lon", east.toString());
+            url.searchParams.set("br_lat", south.toString());
+            url.searchParams.set("br_lon", west.toString());
 
-            goto(`?${page.url.searchParams.toString()}`, {
-                replaceState: true,
-                noScroll: true,
-                keepFocus: true,
-            });
+            // This is a camera update, not a new navigation or data load.
+            if (url.pathname === "/map") replaceState(url, page.state);
         }, 200);
     }
 
     function handleMapInit() {
+        mapError = false;
         if (
             page.url.searchParams.has("tl_lat") &&
             page.url.searchParams.has("tl_lon") &&
@@ -334,7 +333,8 @@
 
         if (
             scrollTop + clientHeight >= scrollHeight * 0.8 &&
-            pagination.page !== pagination.totalPages &&
+            pagination.page < pagination.totalPages &&
+            !loading &&
             !loadingNextPage
         ) {
             loadingNextPage = true;
@@ -347,22 +347,25 @@
         if (!map) {
             return;
         }
+        const requestId = searchRequestId;
         pagination.page += 1;
         const bounds = map.getBounds();
-        await searchTrails(bounds.getNorthEast(), bounds.getSouthWest(), false, false);
+        const applied = await searchTrails(bounds.getNorthEast(), bounds.getSouthWest(), false, false);
+        if (!applied && requestId === searchRequestId) pagination.page -= 1;
     }
 </script>
 
 <svelte:head>
-    <title>{$_("map")} | wanderer</title>
+    <title>{$_("map")} | VoyageTrack</title>
 </svelte:head>
-<main class="grid grid-cols-1 md:grid-cols-[400px_1fr]">
+<main class="public-map-page grid grid-cols-1 md:grid-cols-[400px_1fr]">
     <div
         id="trail-list"
         class="flex flex-col items-stretch gap-3 px-3 md:px-5 overflow-y-scroll"
         onscroll={onListScroll}
     >
         <div class="sticky top-0 z-10 bg-background pb-2">
+            <div class="flex items-center justify-between gap-2 py-3"><h1 class="text-xl font-semibold">{$_("publishing-public-map")}</h1><a href="/trails" class="inline-flex min-h-11 items-center text-sm underline underline-offset-4">{$_("publishing-plaza-title")}</a></div>
             <div class="flex items-center gap-2 md:gap-4">
                 <Search
                     extraClasses="w-full"
@@ -410,6 +413,7 @@
                         categories={$categories}
                         showTrailSearch={false}
                         showCitySearch={false}
+                        publicOnly={true}
                         bind:filter
                         onupdate={handleFilterUpdate}
                     ></TrailFilterPanel>
@@ -417,32 +421,18 @@
             {/if}
         </div>
 
+        {#if searchError}<div role="alert" class="rounded-lg border border-input-border p-3 text-sm"><p>{$_("publishing-map-search-failed")}</p><button class="btn-secondary mt-3 min-h-11" onclick={handleFilterUpdate}>{$_("publishing-retry")}</button></div>{/if}
         {#if !showFilter && (!showMap || (browser && window.innerWidth >= 768))}
             {#if loading}
                 {#each { length: 4 } as _, index}
                     <SkeletonCard></SkeletonCard>
                 {/each}
             {:else}
-                {#if trails.length == 0}
+                {#if trails.length == 0 && !searchError}
                     <EmptyStateSearch></EmptyStateSearch>
                 {/if}
                 {#each trails.filter(t => t.name !== "") as trail, i}
-                    <a
-                        href="/map/trail/@{trail.author}{trail.domain
-                            ? `@${trail.domain}`
-                            : ''}/{trail.id}"
-                    >
-                        <TrailCard
-                            {trail}
-                            fullWidth={true}
-                            hovered={false}
-                            selected={false}
-                            onmouseenter={() =>
-                                handleTrailCardMouseEnter(trail)}
-                            onmouseleave={() =>
-                                handleTrailCardMouseLeave(trail)}
-                        ></TrailCard>
-                    </a>
+                    <TrailCard {trail} />
                 {/each}
             {/if}
         {/if}
@@ -450,10 +440,13 @@
     <div
         id="trail-map"
         class:hidden={!showMap && browser && window.innerWidth < 768}
+        class="relative"
     >
+        {#if mapError}<div class="absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-input-border bg-background p-3 text-sm" role="status"><p>{$_("publishing-map-load-notice")}</p><button class="btn-secondary min-h-11" onclick={() => window.location.reload()}>{$_("publishing-retry-map")}</button></div>{/if}
         <MapWithElevationMaplibre
             onmoveend={handleMapMove}
             oninit={handleMapInit}
+            onmaperror={() => mapError = true}
             trails={mapTrails}
             serverClusters={clusters}
             showElevation={false}
@@ -470,20 +463,16 @@
 </main>
 
 <style>
-    #trail-map {
-        /* Two 44px control rows plus their 24px spacing on small screens. */
-        height: calc(100dvh - var(--app-header-height) - 7rem);
+    .public-map-page {
+        height: calc(100dvh - var(--app-header-height));
+        min-height: 0;
+        grid-template-rows: auto minmax(0, 1fr);
     }
-    @media only screen and (min-width: 640px) and (max-width: 767px) {
-        #trail-map {
-            height: calc(100dvh - var(--app-header-height) - 6rem);
-        }
-    }
+    #trail-list { min-height: 0; max-height: 100%; }
+    #trail-map { height: 100%; min-height: 0; }
     @media only screen and (min-width: 768px) {
-        #trail-map,
-        #trail-list {
-            height: calc(100dvh - var(--app-header-height) - 12px);
-        }
+        .public-map-page { grid-template-rows: minmax(0, 1fr); }
+        #trail-list { height: 100%; }
     }
 
     #sort-order-btn {

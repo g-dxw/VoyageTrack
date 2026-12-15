@@ -1,11 +1,11 @@
 <script lang="ts">
-    import type { Category } from "$lib/models/category";
-    import type { TrailFilter } from "$lib/models/trail";
-    import { searchLocations } from "$lib/stores/search_store";
-    import { tags_index } from "$lib/stores/tag_store";
-    import { currentUser } from "$lib/stores/user_store";
-    import { formatDistance, formatElevation } from "$lib/util/format_util";
-    import { getIconForLocation } from "$lib/util/icon_util";
+    import type { Category } from "#lib/models/category.ts";
+    import type { TrailFilter } from "#lib/models/trail.ts";
+    import { searchLocations } from "#lib/stores/search_store.ts";
+    import { tags_index } from "#lib/stores/tag_store.ts";
+    import { currentUser } from "#lib/stores/user_store.ts";
+    import { formatDistance, formatElevation } from "#lib/util/format_util.ts";
+    import { getIconForLocation } from "#lib/util/icon_util.ts";
     import { _ } from "svelte-i18n";
     import { slide } from "svelte/transition";
     import ActorSearch from "../actor_search.svelte";
@@ -26,6 +26,7 @@
         filter: TrailFilter;
         showTrailSearch?: boolean;
         showCitySearch?: boolean;
+        publicOnly?: boolean;
         onupdate?: (filter: TrailFilter) => void;
     }
 
@@ -35,6 +36,7 @@
         filter = $bindable(),
         showTrailSearch = true,
         showCitySearch = true,
+        publicOnly = false,
         onupdate,
     }: Props = $props();
 
@@ -205,7 +207,7 @@
             ></Combobox>
             <hr class="my-4 border-separator" />
 
-            {#if $currentUser}
+            {#if $currentUser && !publicOnly}
                 <ActorSearch
                     onclick={(item) => setAuthorFilter(item)}
                     onclear={() => {
@@ -361,6 +363,7 @@
                 ></Datepicker>
             </div>
             <hr class="my-4 border-separator" />
+            {#if !publicOnly}
             <p class="text-sm font-medium pb-4">{$_("like-status")}</p>
             <input
                 id="liked-checkbox"
@@ -384,6 +387,7 @@
                       : 1}
                 onchange={(item) => setCompletedFilter(item)}
             ></RadioGroup>
+            {/if}
         </div>
     {/if}
 </div>

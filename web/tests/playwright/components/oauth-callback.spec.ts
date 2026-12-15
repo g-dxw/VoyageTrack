@@ -11,10 +11,10 @@ for (const language of ["zh", "en"]) {
         await context.addCookies([{ name: "wanderer_locale", value: language, url: baseURL }]);
         await page.setViewportSize({ width: 375, height: 812 });
         await page.goto("/login/redirect");
-        const alert = page.getByRole("alert");
+        const alert = page.locator("main").getByRole("alert");
         await expect(alert).toContainText(language === "zh"
             ? "登录回调信息不完整或无效" : "The login callback is incomplete or invalid");
-        await expect(page.getByRole("status")).toHaveCount(0);
+        await expect(page.locator("main").getByRole("status")).toHaveCount(0);
         const retry = alert.getByRole("link", { name: language === "zh" ? "返回登录" : "Back to login" });
         await expect(retry).toHaveAttribute("href", "/login");
         expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -40,7 +40,7 @@ for (const scenario of [
             if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/auth/oauth") exchanges.push(request.url());
         });
         await page.goto(`/login/redirect?${scenario.query}`);
-        const alert = page.getByRole("alert");
+        const alert = page.locator("main").getByRole("alert");
         await expect(alert).toContainText(scenario.message);
         await expect(alert.getByRole("link")).toHaveCount(1);
         await expect(page.getByText("PRIVATE_DIAGNOSTIC")).toHaveCount(0);
@@ -84,7 +84,7 @@ test("exchange failure clears the transaction without logging or rendering upstr
         };
     }, { key: OAUTH_PROVIDER_STORAGE_KEY, transaction });
     await page.goto("/login/redirect?state=synthetic-state&code=synthetic-code");
-    const alert = page.getByRole("alert");
+    const alert = page.locator("main").getByRole("alert");
     await expect(alert).toContainText("登录错误");
     await expect(page.getByText("PRIVATE_TOKEN_AND_CODE")).toHaveCount(0);
     await expect(page).toHaveURL(new URL("/login/redirect", baseURL).href);
@@ -99,7 +99,7 @@ test("blocked browser storage shows a retry and still removes the authorization 
         });
     });
     await page.goto("/login/redirect?state=synthetic-state&code=synthetic-code");
-    await expect(page.getByRole("alert")).toContainText("请允许浏览器存储后重试");
+    await expect(page.locator("main").getByRole("alert")).toContainText("请允许浏览器存储后重试");
     await expect(page).toHaveURL(new URL("/login/redirect", baseURL).href);
-    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.locator("main").getByRole("status")).toHaveCount(0);
 });

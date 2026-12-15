@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { _ } from "svelte-i18n";
-    import { theme } from "$lib/stores/theme_store";
+    import { theme } from "#lib/stores/theme_store.ts";
     import type { IslandController, IslandSnapshot } from "./floating_island";
 
     let stage: HTMLDivElement;

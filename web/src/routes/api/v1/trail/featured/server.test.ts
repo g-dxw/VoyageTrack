@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const loadFeatured = vi.hoisted(() => vi.fn());
-vi.mock("$lib/server/homepage_featured", () => ({ loadHomepageFeaturedTrails: loadFeatured }));
+vi.mock("#lib/server/homepage_featured.ts", () => ({ loadHomepageFeaturedTrails: loadFeatured }));
 import { GET } from "./+server";
 
 const event = {

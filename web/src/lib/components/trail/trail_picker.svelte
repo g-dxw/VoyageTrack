@@ -1,12 +1,12 @@
 <script lang="ts">
     import * as M from "maplibre-gl";
-    import "$lib/util/maplibre_worker";
+    import "#lib/util/maplibre_worker.ts";
 
-    import GPX from "$lib/models/gpx/gpx";
-    import { fromFile } from "$lib/util/gpx_util";
+    import GPX from "#lib/models/gpx/gpx.ts";
+    import { fromFile } from "#lib/util/gpx_util.ts";
     import { onMount } from "svelte";
     import { _ } from "svelte-i18n";
-    import { mapControlLocale } from "$lib/util/map_i18n";
+    import { mapControlLocale } from "#lib/util/map_i18n.ts";
     interface Props {
         trailFile: File | Blob | undefined | null;
         trailData: string | undefined;
@@ -40,7 +40,6 @@
             attributionControl: false,
             dragPan: false,
             scrollZoom: false,
-            canvasContextAttributes: { preserveDrawingBuffer: true }
         });
     }
 

@@ -1,6 +1,6 @@
-import type { Actor } from "$lib/models/activitypub/actor";
-import type { Follow } from "$lib/models/follow";
-import { APIError } from "$lib/util/api_util";
+import type { Actor } from "#lib/models/activitypub/actor.ts";
+import type { Follow } from "#lib/models/follow.ts";
+import { APIError } from "#lib/util/api_util.ts";
 import { type ListResult } from "pocketbase";
 
 let follows: Actor[] = [];
@@ -48,6 +48,7 @@ export async function follows_a_b(a: string, b: string, f: (url: RequestInfo | U
 export async function follows_create(followee: string) {
     let r = await fetch('/api/v1/follow', {
         method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ followee }),
     })
 
@@ -60,6 +61,7 @@ export async function follows_create(followee: string) {
 export async function follows_update(follow: Follow) {
     let r = await fetch('/api/v1/follow/' + follow.id, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(follow),
     })
 
