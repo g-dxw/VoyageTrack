@@ -140,9 +140,10 @@ const hex = (color: number) => '#' + color.toString(16).padStart(6, '0');
 function fixtureStyle(origin: string, hasGpx: boolean): StyleSpecification {
     // Equal-width rectangles at different latitudes give a visible perspective
     // cue. The two fixtures have different geographic extents, not different maps.
+    // A metadata-only trail starts at the China overview ([104.1954, 35.8617], z4).
     const [west, east, north, south, depth] = hasGpx
         ? [9.84, 10.04, 47.42, 46.93, 0.09]
-        : [-1, 31, 32, -24, 8];
+        : [104.07, 108.07, 39.22, 33.32, 0.8];
     return {
         version: 8,
         glyphs: `${origin}/fixture-glyphs/{fontstack}/{range}.pbf`,

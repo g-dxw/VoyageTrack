@@ -1,5 +1,4 @@
 import { test as base, expect } from '../../fixtures';
-import { expectActiveNavigation } from '../navigation_helpers';
 import { ListsPage } from '../../pages/lists_page';
 
 // Serial CRUD and cleanup may each wait for asynchronous search indexing.
@@ -9,7 +8,9 @@ const test = base.extend<{ listsPage: ListsPage }>({
     listsPage: async ({ page }, use) => {
         const listsPage = new ListsPage(page);
         await listsPage.goto();
-        await expectActiveNavigation(page, "/lists");
+        // Lists remain directly accessible but are outside the public trail navigation.
+        await expect(page).toHaveURL(/\/lists$/);
+        await expect(page.locator('#nav-bar-links [aria-current="page"]')).toHaveCount(0);
         await use(listsPage);
         await listsPage.removeAll();
     },

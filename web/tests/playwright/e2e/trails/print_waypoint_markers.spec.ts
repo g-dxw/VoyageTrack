@@ -1,3 +1,4 @@
+import { fixtureAdministrator } from '../../components/operations-fixture';
 import { expect, test } from '../../fixtures';
 
 test('omits chart waypoint markers only in the print preview', async ({ page, context }) => {
@@ -18,9 +19,10 @@ test('omits chart waypoint markers only in the print preview', async ({ page, co
     const track = [500, 540, 620, 580, 530].map((elevation, i) =>
         `<trkpt lat="${47 + i * 0.002}" lon="${11 + i * 0.003}"><ele>${elevation}</ele></trkpt>`
     ).join('');
-    const created = await page.request.put('/api/v1/trail/form', { multipart: {
+    const admin = await fixtureAdministrator();
+    const created = await admin.post('/api/collections/trails/records', { multipart: {
         author: actor.id,
-        name: 'Print waypoint fixture',
+        name: 'Print waypoint fixture', public: 'true',
         lat: '47',
         lon: '11',
         gpx: { name: 'track.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(
@@ -32,7 +34,7 @@ test('omits chart waypoint markers only in the print preview', async ({ page, co
 
     try {
         const name = 'Fixture viewpoint';
-        const waypoint = await page.request.put('/api/v1/waypoint', { data: {
+        const waypoint = await admin.post('/api/collections/waypoints/records', { data: {
             author: actor.id, trail: id, name, lat: 47.004, lon: 11.006, icon: 'binoculars',
         } });
         expect(waypoint.ok(), await waypoint.text()).toBeTruthy();
@@ -51,7 +53,8 @@ test('omits chart waypoint markers only in the print preview', async ({ page, co
         await expect(page.locator('#ruler text').first()).toBeVisible();
         await expect(page.locator('#elevation-profile .wp-marker')).toHaveCount(0);
     } finally {
-        const deleted = await page.request.delete(`/api/v1/trail/${id}`);
+        const deleted = await admin.delete(`/api/collections/trails/records/${id}`);
         expect.soft(deleted.ok(), await deleted.text()).toBeTruthy();
+        await admin.dispose();
     }
 });

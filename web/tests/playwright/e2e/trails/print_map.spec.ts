@@ -1,3 +1,4 @@
+import { fixtureAdministrator } from '../../components/operations-fixture';
 import type { Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { expect, test as base, type Page } from '../../fixtures';
@@ -48,7 +49,8 @@ const test = base.extend<{ printCanvas: Locator }>({
         expect(profile.ok(), await profile.text()).toBeTruthy();
         const { actor } = await profile.json();
         // Seed the recorded trail directly, without geocoding or routing it.
-        const create = await page.request.put('/api/v1/trail/form', { multipart: {
+        const admin = await fixtureAdministrator();
+        const create = await admin.post('/api/collections/trails/records', { multipart: {
             name: 'Print fixture', author: actor.id, public: 'false', lat: '47', lon: '11',
             location: 'Fixture ridge', distance: '556', duration: '300', elevation_gain: '50',
             gpx: { name: 'track.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpx) },
@@ -70,8 +72,9 @@ const test = base.extend<{ printCanvas: Locator }>({
             await expect.poll(async () => (await preview(canvas)).color).toEqual(raster);
             await use(canvas);
         } finally {
-            const deleted = await page.request.delete(`/api/v1/trail/${id}`);
+            const deleted = await admin.delete(`/api/collections/trails/records/${id}`);
             expect.soft(deleted.ok(), `Delete trail ${id}: ${await deleted.text()}`).toBeTruthy();
+            await admin.dispose();
         }
     },
 });
@@ -179,9 +182,9 @@ test('paints the enabled grid after base style loads without moving the map', as
     await expect.poll(() => paintedGrid(printCanvas, raster[0])).toMatchObject({ tilePainted: true, hasGrid: true });
     const startup = await paintedGrid(printCanvas, raster[0]);
 
-    await page.getByRole('button', { name: 'toggle style switcher' }).click();
+    await page.getByRole('button', { name: 'Toggle map styles' }).click();
     await page.getByRole('radio', { name: 'Carto Light', exact: true }).check();
-    await page.getByRole('button', { name: 'close style switcher' }).click();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
     await expect.poll(() => paintedGrid(printCanvas, 237)).toEqual(startup);
 
     const widthMm = await previewWidthMm(printCanvas, 210);

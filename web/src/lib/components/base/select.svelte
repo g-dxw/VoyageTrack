@@ -34,7 +34,7 @@
     }: Props = $props();
 
     const uid = $props.id();
-    const inputId = `select-${uid}`;
+    const inputId = $derived(id ?? `select-${uid}`);
 
     function onChange(target: any) {
         onchange?.(target?.value);

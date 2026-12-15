@@ -47,7 +47,7 @@ for (const dev of [true,false]) test.describe(`base search focus (${dev?'develop
   await page.getByTestId('pin').click();
   const field=page.getByTestId('tags'), input=field.locator('input');
   await input.fill('car'); await expect(field.locator('li').first()).toBeVisible();
-  await field.getByRole('button',{name:'Close',exact:true}).click();
+  await field.getByRole('button',{name:'close',exact:true}).click();
   await expect(input).toBeFocused(); await expect(field.locator('ul')).toHaveCount(0);
   await input.click(); await expect(field.locator('li').first()).toBeVisible();
   if(outside==='pointer') await page.getByRole('textbox',{name:'Description'}).click();
@@ -92,7 +92,7 @@ for (const dev of [true,false]) test.describe(`base search focus (${dev?'develop
   const field = page.getByTestId('tags'), input = field.locator('input');
   await input.fill('car');
   await expect(field.locator('li')).toHaveCount(3);
-  const close = field.getByRole('button', {name:'Close',exact:true});
+  const close = field.getByRole('button', {name:'close',exact:true});
   if (method === 'pointer') {
    await close.click();
    await input.click();
@@ -140,8 +140,8 @@ for (const dev of [true,false]) test.describe(`base search focus (${dev?'develop
    await input.tap();
    await input.fill('car');
    await expect(field.locator('li')).toHaveCount(3);
-   await field.getByRole('button', {name:'Close',exact:true}).tap();
-   await expect(field.getByRole('button', {name:'Close',exact:true})).toHaveCount(0);
+   await field.getByRole('button', {name:'close',exact:true}).tap();
+   await expect(field.getByRole('button', {name:'close',exact:true})).toHaveCount(0);
    await input.tap();
    await expect(field.locator('li')).toHaveCount(3);
    await input.press('End');

@@ -21,7 +21,7 @@ for (const dev of [true, false]) test.describe(`dropdown Escape (${dev ? 'develo
         [resolve('src/lib/stores/notification_store.ts')]: '<script module>export async function notifications_index() { return {items: [], page: 1, totalPages: 1}; } export async function notifications_mark_as_seen() {}</script>',
     });
     });
-    for (const name of ['User menu', 'Toggle notification dropdown']) {
+    for (const name of ['User menu', 'toggle-notifications']) {
         test(`${name}: closes from body and returns focus`, async ({ page }) => {
             await mountTrailModalFixture(page, bundle);
             const trigger = page.getByRole('button', {name, exact: true});

@@ -2,7 +2,6 @@ import { expect, type Locator, type Page, type Response } from '@playwright/test
 
 export class ListsPage {
   readonly page: Page;
-  readonly createListButton: Locator;
 
   readonly listItems: Locator;
   readonly listItemsImage: Locator;
@@ -21,7 +20,6 @@ export class ListsPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.createListButton = page.getByRole('link', { name: 'New List', exact: true });
     this.listForm = page.locator("#list-form");
 
     this.listFormAvatar = page.locator('#avatar')
@@ -112,8 +110,7 @@ export class ListsPage {
   }
 
   async openCreateList() {
-    await this.page.getByRole('button', { name: 'Create', exact: true }).click();
-    await this.createListButton.click();
+    await this.page.goto('/lists/edit/new');
   }
 
   async create(name: string = "Test List") {

@@ -38,7 +38,7 @@ services:
     environment:
       <<: *env
     ports:
-      - "127.0.0.1:8090:8090"
+      - "127.0.0.1:${POCKETBASE_HOST_PORT:-8090}:8090"
     networks:
       - wanderer
     restart: unless-stopped

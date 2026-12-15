@@ -62,7 +62,8 @@ test("keeps language selection visible and usable in the mobile header", async (
     await expect(page.getByRole("button", { name: "Toggle navigation", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("zh");
-    await page.screenshot({ path: "test-results/header-language-mobile.png" });
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await page.screenshot({ path: "test-results/header-language-mobile.png", animations: "disabled" });
 });
 
 test("serializes a switch while a new language bundle loads", async ({ page, context }) => {

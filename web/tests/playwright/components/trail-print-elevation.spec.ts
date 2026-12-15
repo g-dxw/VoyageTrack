@@ -33,13 +33,14 @@ async function buildFixture() {
             name: 'print-elevation-fixture', enforce: 'pre',
             resolveId(id) {
                 if (id === root + 'src/lib/stores/trail_store.ts') return '\0fixture:trail';
-                if (id.startsWith('fixture:') || id === '$app/state' || id === '$app/env') return `\0${id}`;
+                if (id.startsWith('fixture:') || id === '$app/state' || id === '$app/env' || id === '$app/env/public') return `\0${id}`;
             },
             load(id) {
                 if (id === '\0$app/state') return `
                     const url = new URL(location.href);
                     export const page = { url, data: { settings: { unit: url.searchParams.get("unit") ?? "metric" } } };
                 `;
+                if (id === '\0$app/env/public') return 'export const PUBLIC_MAP_MAX_POLYLINES = undefined, PUBLIC_TIANDITU_KEY = undefined;';
                 if (id === '\0$app/env') return 'export const browser = true;';
                 if (id === '\0fixture:trail') return `
                     import { writable } from 'svelte/store';
@@ -57,7 +58,7 @@ async function buildFixture() {
                     import Print from '${root}src/routes/map/trail/[handle]/[id]/print/+page.svelte';
                     import '${root}src/css/app.css';
                     import '${root}src/css/theme.css';
-                    addMessages('en', { print: 'Print' });
+                    addMessages('en', { print: 'Print', 'map-scale': 'Scale' });
                     init({ initialLocale: 'en', fallbackLocale: 'en' });
 
                     // CanvasGradient does not expose its stops. Record them without replacing the renderer.

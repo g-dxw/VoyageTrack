@@ -453,30 +453,36 @@
             // System-font rasterization keeps this localized label readable
             // when the PDF's bundled Latin font does not contain its glyphs.
             const scaleLabel = `${$_("map-scale")}:  1 : ${Math.round(scale)}`;
-            const scaleCanvas = document.createElement("canvas");
-            const scaleContext = scaleCanvas.getContext("2d");
-            if (!scaleContext) {
-                throw new Error("Unable to create scale label canvas");
+            if (/^[ -~]+$/.test(scaleLabel)) {
+                // Keep Latin scale labels selectable, including in printed guides.
+                doc.text(scaleLabel, detailsLeft, currentHeight);
+                detailsRight = Math.max(detailsRight, detailsLeft + doc.getTextWidth(scaleLabel));
+            } else {
+                const scaleCanvas = document.createElement("canvas");
+                const scaleContext = scaleCanvas.getContext("2d");
+                if (!scaleContext) {
+                    throw new Error("Unable to create scale label canvas");
+                }
+                const pixelsPerPoint = 4;
+                const fontSizePx = doc.getFontSize() * pixelsPerPoint;
+                const pixelsPerPDFUnit = pixelsPerPoint * doc.internal.scaleFactor;
+                scaleContext.font = `${fontSizePx}px sans-serif`;
+                scaleCanvas.width = Math.ceil(scaleContext.measureText(scaleLabel).width);
+                scaleCanvas.height = Math.ceil(fontSizePx * 1.5);
+                scaleContext.font = `${fontSizePx}px sans-serif`;
+                scaleContext.fillStyle = doc.getTextColor();
+                scaleContext.textBaseline = "alphabetic";
+                scaleContext.fillText(scaleLabel, 0, fontSizePx);
+                doc.addImage(
+                    scaleCanvas,
+                    "PNG",
+                    detailsLeft,
+                    currentHeight - fontSizePx / pixelsPerPDFUnit,
+                    scaleCanvas.width / pixelsPerPDFUnit,
+                    scaleCanvas.height / pixelsPerPDFUnit,
+                );
+                detailsRight = Math.max(detailsRight, detailsLeft + scaleCanvas.width / pixelsPerPDFUnit);
             }
-            const pixelsPerPoint = 4;
-            const fontSizePx = doc.getFontSize() * pixelsPerPoint;
-            const pixelsPerPDFUnit = pixelsPerPoint * doc.internal.scaleFactor;
-            scaleContext.font = `${fontSizePx}px sans-serif`;
-            scaleCanvas.width = Math.ceil(scaleContext.measureText(scaleLabel).width);
-            scaleCanvas.height = Math.ceil(fontSizePx * 1.5);
-            scaleContext.font = `${fontSizePx}px sans-serif`;
-            scaleContext.fillStyle = doc.getTextColor();
-            scaleContext.textBaseline = "alphabetic";
-            scaleContext.fillText(scaleLabel, 0, fontSizePx);
-            doc.addImage(
-                scaleCanvas,
-                "PNG",
-                detailsLeft,
-                currentHeight - fontSizePx / pixelsPerPDFUnit,
-                scaleCanvas.width / pixelsPerPDFUnit,
-                scaleCanvas.height / pixelsPerPDFUnit,
-            );
-            detailsRight = Math.max(detailsRight, detailsLeft + scaleCanvas.width / pixelsPerPDFUnit);
 
             const title = { text: $trail.name, x: 8, offset: 6 };
             const location = {
