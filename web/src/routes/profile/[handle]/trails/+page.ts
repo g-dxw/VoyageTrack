@@ -1,7 +1,6 @@
 import type { TrailFilter } from "#lib/models/trail.ts";
 import { profile_trails_index } from "#lib/stores/profile_store.ts";
 import { categories_index } from "#lib/stores/category_store.ts";
-import { subcategory_preferences_index } from "#lib/stores/subcategory_preference_store.ts";
 import { subcategories_index } from "#lib/stores/subcategory_store.ts";
 import { error, type Load } from "@sveltejs/kit";
 
@@ -40,7 +39,6 @@ export const load: Load = async ({ params, fetch, parent }) => {
     try {
         await categories_index(fetch)
         await subcategories_index(fetch)
-        await subcategory_preferences_index(fetch)
         const trails = await profile_trails_index(params.handle, filter, 1, 12, fetch)
         return { trails, filter }
     } catch (e) {

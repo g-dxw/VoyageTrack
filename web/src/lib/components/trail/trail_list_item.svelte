@@ -123,7 +123,7 @@
             </p>
         {/if}
         {#if trail.expand?.author}
-            <p class="text-xs text-gray-500 mb-2">
+            <p class="text-xs text-gray-500 mb-2 wrap-anywhere">
                 {$_("by")}
                 <img
                     class="rounded-full w-5 aspect-square mx-1 inline"

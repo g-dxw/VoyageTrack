@@ -177,6 +177,7 @@ function localeCandidates(locale?: string | null): string[] {
 export function displayCategoryName(
     category?: CategoryDisplayEntity | null,
     locale?: string | null,
+    translate?: (id: string) => string,
 ): string {
     if (!category) {
         return "";
@@ -189,6 +190,10 @@ export function displayCategoryName(
         }
     }
 
+    // Older catalogs omit some localized names for built-in activities.
+    if (translate && ["Hiking", "Walking", "Running", "Climbing", "Skiing", "Canoeing", "Biking", "Other"].includes(category.name)) {
+        return translate(category.name) || category.name;
+    }
     // Fall back to the English translation before the raw canonical name.
     return category.translations?.["en"]?.name || category.name || "";
 }

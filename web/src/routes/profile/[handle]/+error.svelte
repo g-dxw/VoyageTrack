@@ -1,30 +1,17 @@
-<script>
+<script lang="ts">
     import { page } from "$app/state";
-    import errorDark from "#lib/assets/svgs/empty_states/error_dark.svg";
-    import errorLight from "#lib/assets/svgs/empty_states/error_light.svg";
-    import { theme } from "#lib/stores/theme_store.ts";
     import { _ } from "svelte-i18n";
+    import UserRoundX from "@lucide/svelte/icons/user-round-x";
+    import * as Empty from "#lib/components/ui/empty/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
 </script>
 
-<svelte:head>
-    <title>{page.status} | wanderer</title>
-</svelte:head>
-<div
-    class="m-auto text-center max-w-md"
-    style="height: calc(100dvh - 120px); font-size: 4rem"
->
-    <img
-        class="aspect-square rounded-xl mx-auto"
-        width="300"
-        src={$theme === "light" ? errorLight : errorDark}
-        alt={$_("error-illustration")}
-    />
-    <div class="text-center mt-8">
-        <h1 class="font-bold" style="line-height: 4rem;">
-            {page.status}
-        </h1>
-        <p class="text-lg text-center mt-2">
-            {$_(page.status === 404 ? "error-not-found" : "error-unexpected")}
-        </p>
-    </div>
-</div>
+<svelte:head><title>{page.status} · VoyageTrack</title></svelte:head>
+<Empty.Root class="min-h-[60svh]">
+    <Empty.Header>
+        <Empty.Media variant="icon"><UserRoundX /></Empty.Media>
+        <Empty.Title><h1>{page.status}</h1></Empty.Title>
+        <Empty.Description>{$_(page.status === 404 ? "error-not-found" : "error-unexpected")}</Empty.Description>
+    </Empty.Header>
+    <Button variant="outline" href="/">{$_("home")}</Button>
+</Empty.Root>

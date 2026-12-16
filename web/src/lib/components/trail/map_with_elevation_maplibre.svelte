@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { SiteSettings } from "#lib/models/site_settings.ts";
     import { page } from "$app/state";
     import directionCaret from "#lib/assets/svgs/caret-right-solid.svg";
     import {
@@ -26,8 +27,7 @@
     import { CaretLayer } from "#lib/vendor/maplibre-layer-manager/caret-layer.ts";
     import { ClusterLayer } from "#lib/vendor/maplibre-layer-manager/cluster-layer.ts";
     import {
-        baseMapStyles,
-        createTiandituStyle,
+        baseMapStyles as builtInStyles,
     } from "#lib/vendor/maplibre-layer-manager/layers.ts";
     import { LayerManager } from "#lib/vendor/maplibre-layer-manager/maplibre-layer-manager.ts";
     import type { OverpassPopupActionFactory } from "#lib/vendor/maplibre-layer-manager/overpass-layer.ts";
@@ -55,6 +55,7 @@
         drawing?: boolean;
         displayWaypoints?: boolean;
         showElevation?: boolean;
+        autoShowElevation?: boolean;
         shortcutsPaused?: boolean;
         showInfoPopup?: boolean;
         showClusterPopups?: boolean;
@@ -109,6 +110,7 @@
         drawing = false,
         displayWaypoints = true,
         showElevation = true,
+        autoShowElevation = true,
         shortcutsPaused = false,
         showInfoPopup = false,
         showClusterPopups = true,
@@ -167,6 +169,11 @@
     let terrainEnabled: boolean | null = null;
     let sandboxMode = $state(false);
     let mapView = $state<"map" | "sandbox">("map");
+    const siteMap: SiteSettings["map"] | undefined = $derived(page.data.siteSettings?.map);
+    const baseMapStyles = $derived({
+        ...builtInStyles,
+        ...Object.fromEntries((siteMap?.tilesets ?? []).map(item => [item.name, item.url])),
+    });
     let activeMapStyle = $state("");
     let sandboxStyleRefreshing = false;
     let sandboxBounds: M.LngLatBounds | null = null;
@@ -457,7 +464,7 @@
     }
 
     async function toggleSandboxMode() {
-        if (!sandboxTerrain || !map || !page.data.settings?.terrain?.terrain) {
+        if (!sandboxTerrain || !map || !siteMap?.terrain?.terrain) {
             return;
         }
 
@@ -625,7 +632,7 @@
     }
 
     function replaceTerrainLayer(bounds?: SandboxBounds) {
-        if (!map || !page.data.settings?.terrain?.terrain) {
+        if (!map || !siteMap?.terrain?.terrain) {
             return;
         }
 
@@ -634,8 +641,8 @@
         layerManager.addLayer(
             "terrain",
             new TerrainLayer(
-                page.data.settings.terrain.terrain,
-                page.data.settings?.terrain?.hillshading,
+                siteMap.terrain.terrain,
+                siteMap?.terrain?.hillshading,
                 bounds,
             ),
         );
@@ -663,12 +670,17 @@
         }
     }
 
+    $effect(() => {
+        void autoShowElevation;
+        untrack(syncElevationProfileVisibility);
+    });
+
     function syncElevationProfileVisibility() {
         if (
             showElevation &&
             Object.keys(gpxDataMap).length &&
             activeTrail !== null &&
-            elevationProfileVisibilityPreference !== false
+            (elevationProfileVisibilityPreference ?? autoShowElevation)
         ) {
             epc?.showProfile();
         } else {
@@ -817,7 +829,7 @@
         }
         const request = ++previewLayerRequest;
         const target = map, style = map.style;
-        const showStartMarker = page.data.settings?.behavior?.showTrailStartMarker ?? false;
+        const showStartMarker = siteMap?.showTrailStartMarker ?? false;
         const lines = withTrailheadIcons(geojson, page.data.subcategories);
         if (showStartMarker) await ensureTrailheadImages(target, lines);
         if (request !== previewLayerRequest || map !== target || map.style !== style || !clusterTrails) return;
@@ -1240,12 +1252,6 @@
             return;
         }
 
-        baseMapStyles.Tianditu = createTiandituStyle();
-
-        for (const tileset of page.data.settings?.tilesets ?? []) {
-            baseMapStyles[tileset.name] = tileset.url;
-        }
-
         const finalMapOptions: M.MapOptions = {
             ...{
                 container: mapContainer,
@@ -1259,7 +1265,7 @@
         map.on("error", () => onmaperror?.());
         onmapcreated?.(map);
 
-        layerManager = new LayerManager(map, { overpassActionFactory: buildPoiAnchorAction });
+        layerManager = new LayerManager(map, { overpassActionFactory: buildPoiAnchorAction, styles: baseMapStyles, base: siteMap?.base });
         activeMapStyle = layerManager.state.base;
 
         elevationMarker = new FontawesomeMarker(
@@ -1371,7 +1377,7 @@
             );
         }
 
-        if (showTerrain && page.data.settings?.terrain?.terrain) {
+        if (showTerrain && siteMap?.terrain?.terrain) {
             map!.addControl(
                 new M.TerrainControl({
                     source: "terrain",
@@ -1382,21 +1388,21 @@
         if (showSandboxControl && showTerrain) {
             sandboxControl = new SandboxControl(
                 toggleSandboxMode,
-                Boolean(page.data.settings?.terrain?.terrain),
+                Boolean(siteMap?.terrain?.terrain),
             );
             map.addControl(sandboxControl, "top-right");
         }
 
         map.on("styledata", (e) => {
-            if (showTerrain && page.data.settings?.terrain?.terrain) {
+            if (showTerrain && siteMap?.terrain?.terrain) {
                 const sandboxBounds = sandboxMode
                     ? getSandboxBounds()
                     : null;
                 layerManager.addLayer(
                     "terrain",
                     new TerrainLayer(
-                        page.data.settings.terrain.terrain,
-                        page.data.settings?.terrain?.hillshading,
+                        siteMap.terrain.terrain,
+                        siteMap?.terrain?.hillshading,
                         sandboxBounds
                             ? [
                                   sandboxBounds.getWest(),
@@ -1552,7 +1558,7 @@
 
 <svelte:window on:keydown={handleKeydown} on:keyup={handleKeyup} />
 <div id="map-frame" class:sandbox-active={sandboxMode}>
-    {#if showSandboxControl && showTerrain && page.data.settings?.terrain?.terrain}
+    {#if showSandboxControl && showTerrain && siteMap?.terrain?.terrain}
         <div class="map-view-tabs" role="tablist" aria-label={$_("map-view")}>
             <button
                 type="button"

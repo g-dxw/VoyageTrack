@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { profile_follows_index, profile_stats_index } from "./profile_store";
+import { profile_feed_index, profile_follows_index, profile_stats_index } from "./profile_store";
+
+it("keeps feed pages separate across profiles and skips unreadable items", async () => {
+    const page = (id: string) => async () => Response.json({
+        items: [{ id, expand: { item: { name: id } } }, { id: "hidden" }],
+    });
+    const first = await profile_feed_index("@one", 1, 10, page("first"));
+    const second = await profile_feed_index("@two", 2, 10, page("second"));
+    expect(first.items.map(item => item.id)).toEqual(["first"]);
+    expect(second.items.map(item => item.id)).toEqual(["second"]);
+});
 
 describe("profile statistics requests", () => {
     it("bypasses browser caches because the response depends on authentication", async () => {

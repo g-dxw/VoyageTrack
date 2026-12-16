@@ -5,12 +5,12 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css";
+@import "./shadcn.css";
 @plugin '@tailwindcss/typography';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    --color-primary: rgba(var(--primary));
     --color-background: rgba(var(--background));
     --color-background-inverse: rgba(var(--background-inverse));
     --color-content: rgba(var(--content));
@@ -36,8 +36,7 @@
     --fa-width: auto;
 }
 
-/* Keep runtime text tokens outside theme layers: components.css also imports
-   Tailwind defaults. The rem root stays unchanged so layout sizes do not shrink. */
+/* Keep typography independent of the rem root so layout sizes do not shrink. */
 :root {
     --text-base: 0.9375rem;
     --text-lg: 1.0625rem;
@@ -48,7 +47,7 @@
     --text-5xl: 2.5rem;
     --text-6xl: 3rem;
     --text-7xl: 3.5rem;
-    --app-header-height: 5rem;
+    --app-header-height: 4rem;
 }
 
 body {
@@ -59,7 +58,6 @@ body {
 @media (width < 40rem) {
     :root {
         --text-base: 1rem;
-        --app-header-height: 4.5rem;
     }
 
     /* Keep editable text readable without enlarging small metadata or toggles. */

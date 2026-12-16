@@ -151,7 +151,7 @@ test('does not restore private statistics after logout and browser back', async 
 }) => {
     await openStatsWithPrivateActivity(page);
     await page.getByLabel('Open user menu').click();
-    await page.locator('.menu .menu-item').filter({ hasText: 'Logout' }).click();
+    await page.getByRole('menuitem', { name: 'Logout', exact: true }).click();
 
     await page.waitForURL('/');
 
@@ -191,6 +191,16 @@ test('resynchronizes auth for a simulated BFCache restore', async ({
     await expect(page.getByRole('link', { name: 'Login' }).first()).toBeVisible();
 });
 
+// The personal shell, including the previous user's menu and metrics, must
+// disappear before the public response is allowed to finish.
+async function expectPrivateViewCleared(page: Page) {
+    await expect(page.locator('main[aria-busy="true"]')).toBeVisible();
+    await expect(page.getByTestId('personal-center')).toHaveCount(0);
+    await expect(page.getByLabel('Open user menu')).toHaveCount(0);
+    await expect(page.getByTestId('statistics-activity-count')).toHaveCount(0);
+    await expect(page.getByText('Private test trail')).toHaveCount(0);
+}
+
 test('clears private statistics after logout in another tab', async ({
     page,
     context,
@@ -209,15 +219,11 @@ test('clears private statistics after logout in another tab', async ({
     const logoutPage = await context.newPage();
     await logoutPage.goto('/', { waitUntil: 'networkidle' });
     await logoutPage.getByLabel('Open user menu').click();
-    await logoutPage
-        .locator('.menu .menu-item')
-        .filter({ hasText: 'Logout' })
-        .click();
+    await logoutPage.getByRole('menuitem', { name: 'Logout', exact: true }).click();
 
     await expect(logoutPage).toHaveURL('/');
     await expect.poll(() => publicRequestStarted).toBe(true);
-    await expect(page.getByTestId('statistics-activity-count')).toHaveText('0');
-    await expect(page.getByLabel('Open user menu')).toHaveCount(0);
+    await expectPrivateViewCleared(page);
 
     releasePublicResponse();
     await expect.poll(statsRequestCount).toBeGreaterThan(1);
@@ -276,13 +282,10 @@ test('does not restore a stale simulated BFCache refresh after cross-tab logout'
     const logoutPage = await context.newPage();
     await logoutPage.goto('/', { waitUntil: 'networkidle' });
     await logoutPage.getByLabel('Open user menu').click();
-    await logoutPage
-        .locator('.menu .menu-item')
-        .filter({ hasText: 'Logout' })
-        .click();
+    await logoutPage.getByRole('menuitem', { name: 'Logout', exact: true }).click();
 
     await expect(logoutPage).toHaveURL('/');
-    await expect(page.getByTestId('statistics-activity-count')).toHaveText('0');
+    await expectPrivateViewCleared(page);
 
     releasePrivateRefresh();
     await expect.poll(() => privateRefreshFinished).toBe(true);

@@ -152,6 +152,7 @@ test.beforeEach(async ({ context, page }) => {
 async function loginUI(page: Page, user: FixtureUser) {
     await page.goto("/login");
     await expect(page.locator('input[type="password"]')).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await page.locator('input[name="username"]').fill(user.username);
     await page.locator('input[name="password"]').fill(user.password);
     const response = page.waitForResponse("**/api/v1/auth/login");
@@ -163,11 +164,15 @@ async function loginUI(page: Page, user: FixtureUser) {
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
 }
 async function assertAdminChrome(page: Page, english = false) {
-    await expect(page.locator('[data-app-header] > a[href="/"]')).toHaveAttribute("aria-label", "VoyageTrack");
-    const about = page.locator("footer.platform-footer").getByRole("link", { name: english ? "About" : "关于", exact: true });
-    await expect(about).toBeVisible();
-    await expect(about).toHaveAttribute("href", "/#about");
-    const contrast = await about.evaluate(element => {
+    await expect(page.locator("[data-app-header], footer.platform-footer")).toHaveCount(0);
+    await expect(page.getByTestId("workspace")).toBeVisible();
+    const mobile = (page.viewportSize()?.width ?? 1280) < 768;
+    if (mobile) await page.getByRole("button", { name: "Toggle navigation", exact: true }).click();
+    await expect(page.getByRole("link", { name: "VoyageTrack", exact: true })).toHaveAttribute("href", "/admin");
+    const back = page.getByRole("link", { name: english ? "Back to site" : "返回前台", exact: true });
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAttribute("href", "/");
+    const contrast = await back.evaluate(element => {
         const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
         const luminance = (values: number[]) => values.slice(0, 3).map(value => {
             const channel = value / 255;
@@ -183,18 +188,26 @@ async function assertAdminChrome(page: Page, english = false) {
         const levels = [luminance(channels(getComputedStyle(element).color)), luminance(background)].sort((a, b) => b - a);
         return (levels[0] + .05) / (levels[1] + .05);
     });
-    expect(contrast, "The admin footer remains readable in the current theme").toBeGreaterThanOrEqual(4.5);
+    expect(contrast, "The return link remains readable in the current theme").toBeGreaterThanOrEqual(4.5);
+    if (mobile) await page.keyboard.press("Escape");
 }
 async function openManager(page: Page, fixture: Fixture) {
     const nativePermission = await fixture.editor.native.get("/homepage/editor", { headers: { Authorization: fixture.editor.token } });
     expect(nativePermission.ok()).toBe(true);
     expect(await nativePermission.json()).toEqual({ canManageHomepage: true });
     await page.getByRole("button", { name: "打开用户菜单", exact: true }).click();
-    const entry = page.getByRole("link", { name: "首页精选管理", exact: true });
+    const entry = page.getByRole("menuitem", { name: "进入管理后台", exact: true });
     await expect(entry).toBeVisible();
     await entry.focus();
     await expect(entry).toBeFocused();
     await entry.press("Enter");
+    await expect(page).toHaveURL(new URL("/admin", baseURL).href);
+    const nav = page.getByRole("navigation", { name: "管理导航", exact: true });
+    await expect(nav.locator('a[href="/operations"], a[href="/admin/reviews"], a[href="/admin/plugins"], a[href="/admin/similar-trails"]')).toHaveCount(0);
+    for (const path of ["/admin/plugins", "/admin/similar-trails"]) {
+        expect((await page.request.get(new URL(path, baseURL).href, { maxRedirects: 0 })).status()).toBe(403);
+    }
+    await nav.getByRole("link", { name: "首页精选", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("首页精选管理");
     await assertAdminChrome(page);
 }
@@ -276,7 +289,7 @@ test("anonymous and ordinary users cannot manage, and a revoked editor cannot sa
     await page.goto("/");
     await loginUI(page, fixture.ordinary);
     await page.getByRole("button", { name: "打开用户菜单", exact: true }).click();
-    await expect(page.locator(".menu-item").getByText("首页精选管理", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "进入管理后台", exact: true })).toHaveCount(0);
     const deniedOrdinary = await context.request.put("/api/v1/admin/featured", {
         headers: { Origin: baseURL }, data: { revision: 0, items: [] },
     });
@@ -292,8 +305,9 @@ test("anonymous and ordinary users cannot manage, and a revoked editor cannot sa
     const ordinaryPage = await page.goto("/admin/featured");
     expect(ordinaryPage?.status()).toBe(403);
     await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await page.getByRole("button", { name: "打开用户菜单", exact: true }).click();
-    await page.locator(".menu-item").getByText("登出", { exact: true }).click();
+    await page.getByRole("menuitem", { name: "登出", exact: true }).click();
     await expect(page.locator('[data-app-header] a[href="/login"]')).toBeVisible();
     await loginUI(page, fixture.editor);
     await openManager(page, fixture);
@@ -317,8 +331,11 @@ test("mobile English dark mode keeps failed and conflicting drafts until an expl
     await page.getByRole("button", { name: "关闭", exact: true }).click();
     await page.getByRole("combobox", { name: "语言", exact: true }).selectOption("en");
     await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.getByRole("button", { name: "Open user menu", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Open workspace", exact: true }).click();
+    await expect(page.getByTestId("workspace")).toBeVisible();
     await page.getByRole("button", { name: "Toggle navigation", exact: true }).click();
-    await page.getByRole("link", { name: "Homepage featured trails", exact: true }).click();
+    await page.getByRole("navigation", { name: "Management navigation", exact: true }).getByRole("link", { name: "Featured trails", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Homepage featured trails");
     await assertAdminChrome(page, true);
     await page.getByRole("searchbox", { name: "Search public trails by name", exact: true }).fill(fixture.prefix);

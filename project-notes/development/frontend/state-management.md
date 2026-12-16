@@ -24,9 +24,11 @@ The public header language selector shares a locale preference between client in
 
 `wanderer_locale` is a non-sensitive browser-readable cookie: `Path=/; Max-Age=31536000; SameSite=Lax`, plus `Secure` on HTTPS. Priority is valid explicit cookie > account language > first Accept-Language/browser language > default locale. Both `i18n/index.ts` and `hooks.server.ts` use the same resolver. Await locale loading before rendering SSR or persisting a successful switch. Disable the selector until its pending language load completes. Successful account language saves update the same cookie.
 
+The header and personal settings share `language_options.svelte`: 简体中文 (`zh`), 繁體中文 (`zh-Hant`), English (`en`), 日本語 (`ja`), then the other available catalogs. Keep the catalog filenames, `Language` values and PocketBase `settings.language` choices in sync.
+
 ### Validation / errors
 
-Missing, malformed, incorrectly encoded or unsupported cookies are ignored, not converted into an explicit English choice. Regional supported tags normalize to their base language. Cookie serialization rejects unsupported values. A failed header language load keeps the previous preference and shows `error-loading-language`.
+Missing, malformed, incorrectly encoded or unsupported cookies are ignored, not converted into an explicit English choice. Match the script before falling back to the base language: `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` select Traditional Chinese, explicit `zh-Hans` selects Simplified Chinese even in those regions, and `ja-JP` selects `ja`. Cookie serialization rejects unsupported values. A failed header language load keeps the previous preference and shows `error-loading-language`.
 
 ### Good / base / bad cases
 

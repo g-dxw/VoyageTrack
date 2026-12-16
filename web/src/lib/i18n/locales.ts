@@ -9,7 +9,7 @@ const localeEntries = Object.entries(localeModules)
     const match = path.match(/\/([a-z]{2,5}(?:-[a-z]{2,4})?)\.json$/i);
     if (!match) return null;
 
-    const locale = match[1].toLowerCase();
+    const [locale] = Intl.getCanonicalLocales(match[1]);
     const loader: LocaleLoader = async () => (await loadModule()).default;
     return [locale, loader] as const;
   })
@@ -26,29 +26,19 @@ export const defaultLocale: SupportedLocale = SUPPORTED_LOCALES.includes("en")
   ? "en"
   : (SUPPORTED_LOCALES[0] ?? "en");
 
+export function matchLocale(raw: string | null | undefined): SupportedLocale | undefined {
+  if (!raw) return undefined;
+  try {
+    const tag = new Intl.Locale(raw.trim().replaceAll("_", "-"));
+    if (SUPPORTED_LOCALES.includes(tag.baseName)) return tag.baseName;
+    // An explicit script takes precedence over the default for a region.
+    if (tag.language === "zh" && tag.maximize().script === "Hant") return "zh-Hant";
+    return SUPPORTED_LOCALES.includes(tag.language) ? tag.language : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function normalizeLocale(raw: string | null | undefined): SupportedLocale {
-  if (!raw) return defaultLocale;
-
-  // remove spaces and any ";q=0.7" part
-  let tag = raw.trim().split(";")[0];
-
-  // Turn "de_CH" into "de-CH"
-  tag = tag.replace("_", "-");
-
-  // Lowercase language, uppercase region if present
-  const parts = tag.split("-");
-  if (parts.length === 2) {
-    tag = `${parts[0].toLowerCase()}-${parts[1].toUpperCase()}`;
-  } else {
-    tag = tag.toLowerCase();
-  }
-
-  // Map "de-CH" -> "de", "en-US" -> "en", etc.
-  const base = tag.split("-")[0];
-
-  if (SUPPORTED_LOCALES.includes(base)) {
-    return base;
-  }
-
-  return defaultLocale;
+  return matchLocale(raw?.split(";")[0]) ?? defaultLocale;
 }

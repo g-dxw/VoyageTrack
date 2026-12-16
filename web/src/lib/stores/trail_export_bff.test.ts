@@ -1,6 +1,7 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import PocketBase from "pocketbase";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { defaultSiteSettings } from "#lib/models/site_settings.ts";
 import { GET } from "../../routes/api/v1/trail/+server";
 import { GET as detailGET } from "../../routes/api/v1/trail/[id]/+server";
 import { ownedTrailExportPages } from "./trail_export_store";
@@ -25,6 +26,11 @@ function exportFixture(proofFailure = false) {
     const backend = vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input));
         backendCalls.push(url);
+        if (url.pathname === "/site/settings") {
+            const site = defaultSiteSettings();
+            site.categories.categories = [{id:"hiddenclass0001",visible:false}];
+            return Response.json(site);
+        }
         const collection = url.pathname.split("/")[3];
         const filter = url.searchParams.get("filter") ?? "";
         let items: unknown[] = [];
@@ -32,8 +38,7 @@ function exportFixture(proofFailure = false) {
             if (url.pathname.endsWith("/records")) {
                 items = trails.filter((trail) => filter.includes(`author = "${trail.author}"`) && !(filter.includes('category != "hiddenclass0001"') && trail.category === "hiddenclass0001"));
             } else return Response.json(structuredClone(trails.find((trail) => url.pathname.endsWith(trail.id))));
-        } else if (collection === "user_category_preferences") items = [{ id: "preference", category: "hiddenclass0001", visible: false }];
-        else if (collection === "waypoints") {
+        } else if (collection === "waypoints") {
             if (proofFailure) return Response.json({ message: "Child data unavailable" }, { status: 503 });
             if (filter.includes("trailvisible001")) items = [{ id: "waypoint0000001", trail: "trailvisible001", name: "Recorded summit", lat: 47, lon: 8, distance_from_start: 10 }];
         }

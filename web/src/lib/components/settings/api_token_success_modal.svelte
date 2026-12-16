@@ -1,62 +1,37 @@
 <script lang="ts">
-    import Modal from "#lib/components/base/modal.svelte";
     import { _ } from "svelte-i18n";
-    import TextField from "../base/text_field.svelte";
+    import Copy from "@lucide/svelte/icons/copy";
+    import Check from "@lucide/svelte/icons/check";
+    import * as Dialog from "#lib/components/ui/dialog/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import { Input } from "#lib/components/ui/input/index.ts";
 
-    interface Props {
-        token: string | null;
-    }
+    let { token }: { token: string } = $props();
+    let copied = $state(false);
+    let failed = $state(false);
 
-    let { token = $bindable() }: Props = $props();
-
-    let modal: Modal;
-    let copied: boolean = $state(false);
-
-    export function openModal() {
-        copied = false;
-        modal.openModal();
-    }
-
-    export function closeModal() {
-        token = null;
-        modal.closeModal();
-    }
-
-    function copyTokenToClipboard() {
-        if (!token) {
-            return;
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(token);
+            copied = true;
+            failed = false;
+        } catch {
+            failed = true;
         }
-        navigator.clipboard.writeText(token);
-        copied = true;
     }
 </script>
 
-<Modal
-    id="api-token-success-modal"
-    size="md:min-w-md"
-    title={$_("new-token-generated")}
-    bind:this={modal}
->
-    {#snippet content()}
-        <p class="max-w-lg">
-            {$_("api-token-copy-warning")}
-        </p>
-        <div class="flex items-center gap-x-4 flex-nowrap">
-            <div class="flex-1">
-                <TextField value={token ?? ""} disabled></TextField>
-            </div>
-            <button
-                class="btn-secondary"
-                onclick={() => copyTokenToClipboard()}
-                aria-label={$_("copy-token")}
-                ><i class="fa {copied ? 'fa-check' : 'fa-clipboard'}"
-                ></i></button
-            >
-        </div>
-    {/snippet}
-    {#snippet footer()}
-        <button class="btn-primary" onclick={() => modal.closeModal()}
-            >{$_("close")}</button
-        >
-    {/snippet}</Modal
->
+<Dialog.Header aria-live="polite">
+    <Dialog.Title>{$_("new-token-generated")}</Dialog.Title>
+    <Dialog.Description>{$_("api-token-copy-warning")}</Dialog.Description>
+</Dialog.Header>
+<div class="flex min-w-0 items-center gap-2">
+    <Input aria-label={$_("new-token-generated")} value={token} readonly onclick={(event) => event.currentTarget.select()} />
+    <Button variant="outline" size="icon" onclick={copy} aria-label={$_("copy-token")}>
+        {#if copied}<Check />{:else}<Copy />{/if}
+    </Button>
+</div>
+{#if failed}<p role="alert" class="text-destructive">{$_("personal-copy-error")}</p>{/if}
+<Dialog.Footer>
+    <Dialog.Close>{#snippet child({ props })}<Button {...props}>{$_("close")}</Button>{/snippet}</Dialog.Close>
+</Dialog.Footer>

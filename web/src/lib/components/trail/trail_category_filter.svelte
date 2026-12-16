@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { Category } from "#lib/models/category.ts";
     import type { Subcategory } from "#lib/models/subcategory.ts";
-    import { categoryPreferences } from "#lib/stores/category_preference_store.ts";
-    import { subcategoryPreferences } from "#lib/stores/subcategory_preference_store.ts";
+    import { page } from "$app/state";
+    import { orderedCatalog } from "#lib/models/site_settings.ts";
     import { subcategories } from "#lib/stores/subcategory_store.ts";
     import {
         type CategoryFilterSelection,
@@ -16,10 +16,6 @@
         displaySubcategoryIcon,
         displaySubcategoryLabel,
         displaySubcategoryShortBadge,
-        preferenceForCategory,
-        sortedCategoriesByPreference,
-        sortedSubcategoriesByPreference,
-        subcategoryVisible,
     } from "#lib/util/category_util.ts";
     import { _, locale } from "svelte-i18n";
     import type { SelectItem } from "../base/select.svelte";
@@ -40,20 +36,13 @@
 
     let { categories, filter, onupdate }: Props = $props();
 
+    const rules = $derived(page.data.siteSettings?.categories);
+    const catalog = $derived(orderedCatalog(categories, rules?.categories ?? []));
     let categorySelectItems = $derived(
-        sortedCategoriesByPreference(
-            categories,
-            $categoryPreferences,
-            $locale,
-        )
-            .filter(
-                (c) =>
-                    preferenceForCategory($categoryPreferences, c.id)?.visible !==
-                        false || filter.category.includes(c.id),
-            )
+        catalog.filter(c => c.visible || filter.category.includes(c.id))
             .map((c) => ({
                 value: c.id,
-                text: displayCategoryName(c, $locale),
+                text: displayCategoryName(c, $locale, $_),
                 icon: displayCategoryIcon(c),
             })),
     );
@@ -101,14 +90,8 @@
         ),
     );
     let activeHiddenCategories = $derived(
-        categories
-            .filter(
-                (category) =>
-                    filter.category.includes(category.id) &&
-                    preferenceForCategory($categoryPreferences, category.id)
-                        ?.visible === false,
-            )
-            .map((category) => displayCategoryName(category, $locale)),
+        catalog.filter(item => !item.visible && filter.category.includes(item.id))
+            .map((category) => displayCategoryName(category, $locale, $_)),
     );
     let hoveredCategoryId: string | undefined = $state();
     let categoryTooltip = $state("");
@@ -131,19 +114,8 @@
     let selectedSubcategoryIds = $derived(filter.subcategory ?? []);
     let hoveredSubcategories = $derived(
         hoveredCategoryId
-            ? sortedSubcategoriesByPreference(
-                  $subcategories.filter(
-                      (subcategory) =>
-                          subcategory.category === hoveredCategoryId &&
-                          (subcategoryVisible(
-                              subcategory.id,
-                              $subcategoryPreferences,
-                          ) ||
-                              selectedSubcategoryIds.includes(subcategory.id)),
-                  ),
-                  $subcategoryPreferences,
-                  $locale,
-              )
+            ? orderedCatalog($subcategories, rules?.subcategories ?? []).filter(item =>
+                item.category === hoveredCategoryId && (item.visible || selectedSubcategoryIds.includes(item.id)))
             : [],
     );
     let subcategoryOverlayStyle = $state("");

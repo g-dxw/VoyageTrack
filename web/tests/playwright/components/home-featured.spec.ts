@@ -47,7 +47,7 @@ async function openWithFeatured(page: Page) {
     // Follow the real home link after another page has hydrated instead.
     await page.goto("/login");
     await expect(page.locator('input[type="password"]')).toBeVisible();
-    await page.locator('[data-app-header] > a[href="/"]').click();
+    await page.getByRole("link", { name: "VoyageTrack", exact: true }).first().click();
     await expect(page).toHaveURL(new URL("/", baseURL).href);
     await expect.poll(() => featuredRequests).toBeGreaterThan(0);
 }
@@ -60,7 +60,7 @@ test.beforeEach(async ({ context, page }) => {
 test("direct anonymous home has a public entry and an honest empty selection", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("把路线留住，把风景分享。");
-    await expect(page.locator('[data-app-header] > a[href="/"]')).toContainText("VoyageTrack");
+    await expect(page.locator('[data-sidebar="header"] a[href="/"]')).toContainText("VoyageTrack");
     await expect(page.getByRole("link", { name: "探索公开轨迹", exact: true })).toHaveAttribute("href", "/trails");
     await expect(page.locator('input[name="q"]')).toBeVisible();
     await expect(page.locator("#trails")).toContainText("目前还没有精选轨迹");
@@ -137,7 +137,7 @@ test.describe("featured service failure", () => {
         });
         await page.goto("/login");
         await expect(page.locator('input[type="password"]')).toBeVisible();
-        await page.locator('[data-app-header] > a[href="/"]').click();
+        await page.getByRole("link", { name: "VoyageTrack", exact: true }).first().click();
         await expect.poll(() => featuredRequests).toBeGreaterThan(0);
         await expect(page.locator("#about")).toContainText("Our custom outdoor introduction.");
         await expect(page.locator("#trails [role=status]")).toContainText("精选轨迹暂时无法加载");

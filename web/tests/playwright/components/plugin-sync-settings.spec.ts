@@ -29,16 +29,38 @@ for (const dev of componentDevModes) {
     });
 }
 
+test('workspace connection edits leave hidden import preferences untouched', async ({ page }) => {
+    const fixture = `
+        <script>
+            import Settings from '#lib/components/settings/plugins/plugin_instance_settings_modal.svelte';
+            const plugin = { id: 'example', name: 'Example', type: 'trails', status: 'available', auth: { type: 'oauth2' },
+                capabilities: ['list_routes.v1', 'list_activities.v1', 'source_privacy'] };
+            const instance = { id: 'example', user: 'tester', plugin_id: 'example', enabled: false, status: 'configured',
+                config: { host: { planned: false, merge: { enabled: true }, categoryMapping: { hike: 'walking' } } } };
+            function save(value) { window.modalCalls.push(value); }
+        </script>
+        <Settings {plugin} {instance} onsave={save} allowDirectImports={false} />
+    `;
+    await mountTrailModalFixture(page, await buildTrailModalFixture(false, fixture));
+    const dialog = page.locator('dialog');
+    await dialog.evaluate((element: HTMLDialogElement) => element.showModal());
+    await expect(dialog.locator('input[type=checkbox], select')).toHaveCount(0);
+    await dialog.locator('button[name=save]').click();
+    await expect.poll(() => page.evaluate(() => (window as any).modalCalls[0]?.config.host)).toEqual({
+        planned: false, merge: { enabled: true }, categoryMapping: { hike: 'walking' },
+    });
+});
+
 for (const mode of ["busy", "idle", "enable"]) {
     test(`manual sync button follows the instance lock (${mode})`, async ({ page }) => {
         const busy = mode === "busy";
-        const pageSource = await readFile('src/routes/settings/plugins/+page.svelte', 'utf8');
+        const pageSource = await readFile('src/routes/(workspace)/admin/plugins/+page.svelte', 'utf8');
         const instance = { id: 'example', user: 'tester', plugin_id: 'example', enabled: mode !== 'enable', status: 'configured', busy };
         const source = `
             <script>
                 import Settings from 'fixture:plugin-page.svelte';
                 const data = {
-                    pluginInstances: [${JSON.stringify(instance)}],
+                    allowDirectImports: true, pluginInstances: [${JSON.stringify(instance)}],
                     pluginProviders: [{ id: 'example', name: 'Example', type: 'trails', status: 'available', capabilities: ['list_routes.v1'], auth: { type: 'none' } }],
                     categories: [], subcategories: []
                 };
@@ -71,7 +93,7 @@ for (const mode of ["busy", "idle", "enable"]) {
 
 for (const change of ['switch-off', 'unmount']) {
     test(`a late sync refresh respects ${change}`, async ({ page }) => {
-        const pageSource = await readFile('src/routes/settings/plugins/+page.svelte', 'utf8');
+        const pageSource = await readFile('src/routes/(workspace)/admin/plugins/+page.svelte', 'utf8');
         const instance = { id: 'example', user: 'tester', plugin_id: 'example', enabled: true, status: 'configured', busy: true };
         const source = `
             <script>
@@ -80,7 +102,7 @@ for (const change of ['switch-off', 'unmount']) {
                 window.pollUpdates = 0;
                 pluginInstances.subscribe((items) => { window.pollUpdates++; window.polledInstances = items; });
                 const data = {
-                    pluginInstances: [${JSON.stringify(instance)}],
+                    allowDirectImports: true, pluginInstances: [${JSON.stringify(instance)}],
                     pluginProviders: [{ id: 'example', name: 'Example', type: 'trails', status: 'available', capabilities: ['list_routes.v1'], auth: { type: 'none' } }],
                     categories: [], subcategories: []
                 };
@@ -129,13 +151,13 @@ test.describe('refused syncs', () => {
     }] });
 
     test('a sync started by switching a plugin on stays quiet when it cannot start', async ({ page }) => {
-        const pageSource = await readFile('src/routes/settings/plugins/+page.svelte', 'utf8');
+        const pageSource = await readFile('src/routes/(workspace)/admin/plugins/+page.svelte', 'utf8');
         const instance = { id: 'example', user: 'tester', plugin_id: 'example', enabled: false, status: 'configured', busy: false };
         const source = `
             <script>
                 import Settings from 'fixture:plugin-page.svelte';
                 const data = {
-                    pluginInstances: [${JSON.stringify(instance)}],
+                    allowDirectImports: true, pluginInstances: [${JSON.stringify(instance)}],
                     pluginProviders: [{ id: 'example', name: 'Example', type: 'trails', status: 'available', capabilities: ['list_routes.v1'], auth: { type: 'none' } }],
                     categories: [], subcategories: []
                 };

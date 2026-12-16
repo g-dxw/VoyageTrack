@@ -14,10 +14,11 @@ FROM node-base
 # Keep production dependencies independent of the application build. The npm
 # download cache belongs to BuildKit, not the layer sent to production.
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
-RUN apk add --no-cache curl
+RUN apk add --no-cache curl python3 py3-requests
 RUN mkdir -p uploads
 
 COPY watcher.js server.js ./
+COPY scripts/2bulu ./scripts/2bulu
 COPY src/lib/server/upload_body_limit.js ./src/lib/server/
 COPY --from=build-env /app/build ./build
 

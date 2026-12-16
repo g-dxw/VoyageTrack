@@ -341,6 +341,7 @@ func onBeforeServeHandler(client meilisearch.ServiceManager) func(se *core.Serve
 
 func registerRoutes(se *core.ServeEvent, client meilisearch.ServiceManager) {
 	routes.RegisterOperationsRoutes(se.Router)
+	routes.RegisterSiteSettingsRoutes(se.Router)
 	se.Router.GET("/health", routes.Health)
 	se.Router.GET("/trail/gpx-limit", routes.TrailGpxLimit)
 

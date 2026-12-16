@@ -2,10 +2,21 @@
     import { page } from "$app/state";
     import Calendar from "#lib/components/base/calendar.svelte";
     import DateRangeModal from "#lib/components/base/date_range_modal.svelte";
-    import MultiSelect from "#lib/components/base/multi_select.svelte";
-    import Select, {
-        type SelectItem,
-    } from "#lib/components/base/select.svelte";
+    import type { SelectItem } from "#lib/components/base/select.svelte";
+    import * as Card from "#lib/components/ui/card/index.ts";
+    import * as Empty from "#lib/components/ui/empty/index.ts";
+    import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.ts";
+    import * as NativeSelect from "#lib/components/ui/native-select/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import { Label } from "#lib/components/ui/label/index.ts";
+    import CalendarIcon from "@lucide/svelte/icons/calendar-days";
+    import Adjust from "@lucide/svelte/icons/sliders-horizontal";
+    import Activity from "@lucide/svelte/icons/activity";
+    import Distance from "@lucide/svelte/icons/move-horizontal";
+    import Clock from "@lucide/svelte/icons/clock";
+    import Speed from "@lucide/svelte/icons/gauge";
+    import Up from "@lucide/svelte/icons/trending-up";
+    import Down from "@lucide/svelte/icons/trending-down";
     import SummitLogTable from "#lib/components/summit_log/summit_log_table.svelte";
     import TrailCategoryFilter from "#lib/components/trail/trail_category_filter.svelte";
     import type { StatisticActivity } from "#lib/models/statistic_activity.ts";
@@ -203,15 +214,15 @@
                 : monthDateRange(new Date());
     });
 
-    const periodSelectItems: SelectItem[] = [
+    const periodSelectItems: SelectItem[] = $derived([
         { text: $_("current-month"), value: "current_month" },
         { text: $_("current-quarter"), value: "current_quarter" },
         { text: $_("current-year"), value: "current_year" },
         { text: $_("last-12-months"), value: "last_12_months" },
         { text: $_("custom"), value: "custom" },
-    ];
+    ]);
 
-    const barChartSelectItems: SelectItem[] = [
+    const barChartSelectItems: SelectItem[] = $derived([
         {
             text: $_("distance"),
             value: "distance",
@@ -228,7 +239,7 @@
             text: $_("elevation-loss"),
             value: "elevation_loss",
         },
-    ];
+    ]);
 
     type ActivityChartMode = "bar" | "stacked_bar" | "cumulated_line";
     const activityChartModeItems: SelectItem[] = [
@@ -237,12 +248,10 @@
         { text: "chart-cumulated-line", value: "cumulated_line" },
     ];
 
-    let barChartSelectedValue = $state(barChartSelectItems[0].value);
+    let barChartSelectedValue = $state("distance");
     let activityChartModes = $state<SelectItem[]>([
         activityChartModeItems[1],
     ]);
-    let showActivityChartSettings = $state(false);
-    let activityChartSettingsElement = $state<HTMLDivElement>();
     let activityBarMode = $derived<ActivityChartMode | "none">(
         activityChartModes.some((item) => item.value === "stacked_bar")
             ? "stacked_bar"
@@ -728,15 +737,6 @@
         activityChartModes = nextValue;
     }
 
-    function handleWindowMouseUp(event: MouseEvent) {
-        if (
-            showActivityChartSettings &&
-            !activityChartSettingsElement?.contains(event.target as Node)
-        ) {
-            showActivityChartSettings = false;
-        }
-    }
-
     function handleCustomPeriodApply(range: {
         start: string;
         end: string;
@@ -804,56 +804,72 @@
             }
         }
     }
+
+    const metrics = $derived([
+        {
+            label: $_("activity", { values: { n: 2 } }),
+            value: activities.length,
+            icon: Activity,
+            testId: "statistics-activity-count",
+        },
+        { label: $_("distance"), value: formatDistance(totalDistance), icon: Distance },
+        { label: $_("duration"), value: formatTimeHHMM(totalDuration), icon: Clock },
+        { label: $_("average-speed"), value: formatSpeed(averageSpeed, 1), icon: Speed },
+        { label: $_("elevation-gain"), value: formatElevation(totalElevationGain), icon: Up },
+        { label: $_("elevation-loss"), value: formatElevation(totalElevationLoss), icon: Down },
+    ]);
 </script>
 
-<svelte:head>
-    <title>{$_("profile")} | wanderer</title>
-</svelte:head>
-
-<svelte:window onmouseup={handleWindowMouseUp} />
-
-<div
-    class="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,_1fr)] gap-y-4 max-w-6xl mx-auto"
->
-    <div
-        class="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,_1fr)] col-span-1 lg:col-span-2 gap-y-4 items-start"
-    >
-        <div class="min-w-0 lg:mr-4">
-            <TrailCategoryFilter
-                categories={$categories}
-                {filter}
-                onupdate={loadActivities}
-            />
-        </div>
-        <div
-            class="grid grid-cols-[minmax(0,_1fr)_auto_auto] items-end gap-3"
-        >
-            <Select
-                name="statistics-period"
-                bind:value={periodMode}
-                items={periodSelectItems}
-                label={$_("period")}
-                fullWidth
-                onchange={handlePeriodChange}
-            ></Select>
-            <span
-                class="flex h-10 items-center whitespace-nowrap text-sm text-gray-500"
-            >
-                {resolvedPeriodLabel()}
-            </span>
-            <button
-                type="button"
-                class="btn-icon h-10 w-10 shrink-0"
+<Card.Root class="overflow-visible">
+    <Card.Content class="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div class="min-w-0"><TrailCategoryFilter categories={$categories} {filter} onupdate={loadActivities} /></div>
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="grid min-w-32 flex-1 gap-2">
+                <Label for="statistics-period">{$_("period")}</Label>
+                <NativeSelect.Root
+                    id="statistics-period"
+                    name="statistics-period"
+                    class="w-full"
+                    value={periodMode}
+                    onchange={(event) => {
+                        handlePeriodChange(event.currentTarget.value as PeriodMode);
+                        event.currentTarget.value = periodMode;
+                    }}
+                >
+                    {#each periodSelectItems as item}<NativeSelect.Option value={item.value}>
+                            {item.text}
+                        </NativeSelect.Option>{/each}
+                </NativeSelect.Root>
+            </div>
+            <Button
+                variant="outline"
+                class="h-auto whitespace-normal"
                 aria-label={$_("date-selection")}
                 title={$_("date-selection")}
                 onclick={() => periodRangeModal.openModal()}
             >
-                <i class="fa fa-calendar" aria-hidden="true"></i>
-            </button>
+                <CalendarIcon />{resolvedPeriodLabel()}
+            </Button>
         </div>
-    </div>
-    <div class="space-y-4 grow-0 lg:mr-4">
-        <div class="border border-input-border rounded-xl p-6">
+    </Card.Content>
+</Card.Root>
+
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+    {#each metrics as metric}
+        <Card.Root class="min-w-0">
+            <Card.Content class="space-y-2">
+                <p class="flex items-center gap-2 text-sm text-muted-foreground">
+                    <metric.icon class="size-4 shrink-0 text-accent-foreground" />{metric.label}
+                </p>
+                <p class="text-2xl font-semibold tabular-nums wrap-anywhere" data-testid={metric.testId}>{metric.value}</p>
+            </Card.Content>
+        </Card.Root>
+    {/each}
+</div>
+
+<div class="grid min-w-0 gap-5 xl:grid-cols-[18rem_minmax(0,1fr)_16rem]">
+    <Card.Root class="min-w-0">
+        <Card.Content class="mx-auto w-full max-w-sm">
             <Calendar
                 month={calendarRange.start}
                 minMonth={filter.startDate}
@@ -862,39 +878,32 @@
                 colorMap={activityCategoryColorMap}
                 onmonthchange={handleCalendarMonthChange}
             ></Calendar>
-        </div>
-        <div class="border border-input-border rounded-xl p-6">
-            <span class="text-gray-500 font-semibold text-lg">
-                {$_("categories")}
-            </span>
-            <div class="pt-6">
-                <Pie
-                    data={categoryChartData}
-                    options={{
-                        responsive: true,
-                        plugins: {
-                            legend: {
-                                display: false,
+        </Card.Content>
+    </Card.Root>
+    <Card.Root class="min-w-0 xl:order-3">
+        <Card.Header><h2 class="text-base font-semibold">{$_("categories")}</h2></Card.Header>
+        {#if categoryChartItems.length}
+            <Card.Content>
+                <div class="mx-auto max-w-56">
+                    <Pie
+                        data={categoryChartData}
+                        options={{
+                            responsive: true,
+                            plugins: {
+                                legend: {
+                                    display: false,
+                                },
                             },
-                        },
-                    }}
-                />
-            </div>
-            {#if categoryChartItems.length}
-                <ul
-                    class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-gray-500"
-                >
+                        }}
+                    />
+                </div>
+                <ul class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
                     {#each categoryChartItems as item}
                         <li class="flex items-center gap-2">
-                            <span
-                                class="relative inline-flex w-5 shrink-0 justify-center"
-                                style="color: {item.color}"
-                            >
+                            <span class="relative inline-flex w-5 shrink-0 justify-center" style="color: {item.color}">
                                 <i class="fa {item.icon}" aria-hidden="true"></i>
                                 {#if item.badgeIcon}
-                                    <i
-                                        class="fa {item.badgeIcon} absolute -right-0.5 -top-1 text-[8px]"
-                                        aria-hidden="true"
+                                    <i class="fa {item.badgeIcon} absolute -right-0.5 -top-1 text-[8px]" aria-hidden="true"
                                     ></i>
                                 {/if}
                             </span>
@@ -913,218 +922,139 @@
                         </li>
                     {/each}
                 </ul>
-            {/if}
-        </div>
-    </div>
-
-    <div
-        class="grid grid-cols-1 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto_1fr] gap-4"
-    >
-        <div
-            class="flex flex-col items-center gap-4 border border-input-border rounded-xl p-6"
-        >
-            <span class="text-gray-500 font-semibold text-lg self-start"
-                ><i class="fa fa-hashtag mr-3"></i>{$_("activity", {
-                    values: { n: 2 },
-                })}</span
-            >
-            <p
-                class="text-3xl font-bold"
-                data-testid="statistics-activity-count"
-                >{activities.length}</p
-            >
-        </div>
-        <div
-            class="flex flex-col items-center gap-4 border border-input-border rounded-xl p-6"
-        >
-            <span class="text-gray-500 font-semibold text-lg self-start"
-                ><i class="fa fa-left-right mr-3"></i>{$_("distance")}</span
-            >
-            <p class="text-3xl font-bold">{formatDistance(totalDistance)}</p>
-        </div>
-
-        <div
-            class="flex flex-col items-center gap-4 border border-input-border rounded-xl p-6"
-        >
-            <span class="text-gray-500 font-semibold text-lg self-start"
-                ><i class="fa fa-clock mr-3"></i>{$_("duration")}</span
-            >
-            <p class="text-3xl font-bold">
-                {formatTimeHHMM(totalDuration)}
-            </p>
-        </div>
-        <div
-            class="flex flex-col items-center gap-4 border border-input-border rounded-xl p-6"
-        >
-            <span class="text-gray-500 font-semibold text-lg self-start"
-                ><i class="fa fa-gauge mr-3"></i>{$_(
-                    "average-speed",
-                )}</span
-            >
-            <p class="text-3xl font-bold">{formatSpeed(averageSpeed, 1)}</p>
-        </div>
-        <div
-            class="flex flex-col items-center gap-4 border border-input-border rounded-xl p-6"
-        >
-            <span class="text-gray-500 font-semibold text-lg self-start"
-                ><i class="fa fa-arrow-trend-up mr-3"></i>{$_(
-                    "elevation-gain",
-                )}</span
-            >
-            <p class="text-3xl font-bold">
-                {formatElevation(totalElevationGain)}
-            </p>
-        </div>
-        <div
-            class="flex flex-col items-center gap-4 border border-input-border rounded-xl p-6"
-        >
-            <span class="text-gray-500 font-semibold text-lg self-start"
-                ><i class="fa fa-arrow-trend-down mr-3"></i>{$_(
-                    "elevation-loss",
-                )}</span
-            >
-            <p class="text-3xl font-bold">
-                {formatElevation(totalElevationLoss)}
-            </p>
-        </div>
-
-        <div
-            class="h-full lg:col-span-2 flex flex-col gap-2 border border-input-border rounded-xl p-6"
-        >
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-gray-500 font-semibold text-lg"
-                    ><i class="fa fa-calendar mr-3"></i>{$_("activity", {
-                        values: { n: 1 },
-                    })}</span
-                >
-                <div
-                    class="relative ml-auto"
-                    bind:this={activityChartSettingsElement}
-                >
-                    <button
-                        type="button"
-                        class="btn-icon"
-                        aria-label={`${$_("activity")} ${$_("settings")}`}
-                        title={`${$_("activity")} ${$_("settings")}`}
-                        aria-expanded={showActivityChartSettings}
-                        onclick={() =>
-                            (showActivityChartSettings =
-                                !showActivityChartSettings)}
-                    >
-                        <i class="fa fa-wrench" aria-hidden="true"></i>
-                    </button>
-                    {#if showActivityChartSettings}
-                        <div
-                            class="absolute right-0 top-full z-20 mt-2 w-72 space-y-3 rounded-xl border border-input-border bg-menu-background p-3 shadow-md"
+            </Card.Content>
+        {:else}
+            <Empty.Root><Empty.Description>{$_("personal-empty-period")}</Empty.Description></Empty.Root>
+        {/if}
+    </Card.Root>
+    <Card.Root class="min-w-0">
+        <Card.Header class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-semibold">{$_("activity", { values: { n: 1 } })}</h2>
+            <DropdownMenu.Root>
+                <DropdownMenu.Trigger>
+                    {#snippet child({ props })}
+                        <Button
+                            {...props}
+                            variant="outline"
+                            size="icon"
+                            aria-label={`${$_("activity", { values: { n: 1 } })} ${$_("settings")}`}
                         >
-                            <MultiSelect
-                                label={$_("display")}
-                                bind:value={activityChartModes}
-                                items={activityChartModeItems}
-                                onchange={handleActivityChartModesChange}
-                            ></MultiSelect>
-                            <Select
-                                fullWidth
-                                bind:value={barChartSelectedValue}
-                                items={barChartSelectItems}
-                            ></Select>
-                        </div>
-                    {/if}
-                </div>
-            </div>
-
-            <div class="relative min-h-64 lg:min-h-0 flex-1">
-                <Bar
-                    class="absolute inset-0 h-full w-full"
-                    data={activityChartData}
-                    options={{
-                        maintainAspectRatio: false,
-                        interaction: {
-                            mode: "index",
-                            intersect: false,
-                        },
-                        plugins: {
-                            legend: {
-                                display: false,
+                            <Adjust />
+                        </Button>
+                    {/snippet}
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" class="w-56">
+                    <DropdownMenu.Label>{$_("display")}</DropdownMenu.Label>
+                    {#each activityChartModeItems as item}
+                        {@const enabled = activityChartModes.some((mode) => mode.value === item.value)}
+                        <DropdownMenu.CheckboxItem
+                            class="min-h-10"
+                            checked={enabled}
+                            disabled={enabled && activityChartModes.length === 1}
+                            onCheckedChange={(checked) =>
+                                handleActivityChartModesChange(
+                                    checked
+                                        ? [...activityChartModes, item]
+                                        : activityChartModes.filter((mode) => mode.value !== item.value),
+                                    item
+                                )}
+                        >
+                            {$_(item.text)}
+                        </DropdownMenu.CheckboxItem>
+                    {/each}
+                    <DropdownMenu.Separator />
+                    <DropdownMenu.RadioGroup bind:value={barChartSelectedValue}>
+                        {#each barChartSelectItems as option}
+                            <DropdownMenu.RadioItem class="min-h-10" value={option.value}>
+                                {option.text}
+                            </DropdownMenu.RadioItem>
+                        {/each}
+                    </DropdownMenu.RadioGroup>
+                </DropdownMenu.Content>
+            </DropdownMenu.Root>
+        </Card.Header>
+        <Card.Content class="flex min-w-0 flex-1">
+            {#if !activities.length}
+                <Empty.Root class="min-h-48">
+                    <Empty.Description>{$_("personal-empty-period")}</Empty.Description>
+                </Empty.Root>
+            {:else}
+                <div class="relative min-h-56 min-w-0 flex-1">
+                    <Bar
+                        class="absolute inset-0 h-full w-full"
+                        data={activityChartData}
+                        options={{
+                            maintainAspectRatio: false,
+                            interaction: {
+                                mode: "index",
+                                intersect: false,
                             },
-                            tooltip: {
-                                callbacks: {
-                                    title: (items) => {
-                                        const value = items[0]?.parsed.x;
-                                        return typeof value === "number"
-                                            ? formatActivityChartDate(
-                                                  value,
-                                                  activityChartPeriod.dataUnit,
-                                                  true,
-                                              )
-                                            : "";
+                            plugins: {
+                                legend: {
+                                    display: false,
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        title: (items) => {
+                                            const value = items[0]?.parsed.x;
+                                            return typeof value === "number"
+                                                ? formatActivityChartDate(value, activityChartPeriod.dataUnit, true)
+                                                : "";
+                                        },
+                                        label: (item) => `${item.dataset.label}: ${item.formattedValue} ${barChartUnit()}`,
                                     },
-                                    label: (item) =>
-                                        `${item.dataset.label}: ${item.formattedValue} ${barChartUnit()}`,
                                 },
                             },
-                        },
-                        scales: {
-                            x: {
-                                type: "linear",
-                                stacked: activityBarMode === "stacked_bar",
-                                min: activityChartDateAxisRange.min,
-                                max: activityChartDateAxisRange.max,
-                                afterBuildTicks: (axis) => {
-                                    axis.ticks =
-                                        activityChartPeriod.axisTicks.map(
-                                            (bucket) => ({
-                                                value: bucket.position,
-                                            }),
-                                        );
+                            scales: {
+                                x: {
+                                    type: "linear",
+                                    stacked: activityBarMode === "stacked_bar",
+                                    min: activityChartDateAxisRange.min,
+                                    max: activityChartDateAxisRange.max,
+                                    afterBuildTicks: (axis) => {
+                                        axis.ticks = activityChartPeriod.axisTicks.map((bucket) => ({
+                                            value: bucket.position,
+                                        }));
+                                    },
+                                    ticks: {
+                                        minRotation: 0,
+                                        maxRotation: 0,
+                                        callback: (value) =>
+                                            formatActivityChartDate(Number(value), activityChartPeriod.tickUnit),
+                                    },
                                 },
-                                ticks: {
-                                    minRotation: 0,
-                                    maxRotation: 0,
-                                    callback: (value) =>
-                                        formatActivityChartDate(
-                                            Number(value),
-                                            activityChartPeriod.tickUnit,
-                                        ),
+                                y: {
+                                    display: activityBarMode !== "none",
+                                    stacked: activityBarMode === "stacked_bar",
+                                    beginAtZero: true,
+                                    ticks: {
+                                        callback: (value) => value + " " + barChartUnit(),
+                                    },
                                 },
-                            },
-                            y: {
-                                display: activityBarMode !== "none",
-                                stacked: activityBarMode === "stacked_bar",
-                                beginAtZero: true,
-                                ticks: {
-                                    callback: (value) =>
-                                        value + " " + barChartUnit(),
-                                },
-                            },
-                            cumulative: {
-                                display:
-                                    showCumulativeLine &&
-                                    activityBarMode === "none",
-                                position: "left",
-                                beginAtZero: true,
-                                grid: {
-                                    drawOnChartArea: false,
-                                },
-                                ticks: {
-                                    callback: (value) =>
-                                        value + " " + barChartUnit(),
+                                cumulative: {
+                                    display: showCumulativeLine && activityBarMode === "none",
+                                    position: "left",
+                                    beginAtZero: true,
+                                    grid: {
+                                        drawOnChartArea: false,
+                                    },
+                                    ticks: {
+                                        callback: (value) => value + " " + barChartUnit(),
+                                    },
                                 },
                             },
-                        },
-                    }}
-                ></Bar>
-            </div>
-        </div>
-    </div>
+                        }}
+                    ></Bar>
+                </div>
+            {/if}
+        </Card.Content>
+    </Card.Root>
+</div>
 
-    <div
-        class="col-span-1 lg:col-span-2 border border-input-border rounded-xl p-6 space-y-6"
-    >
-        <span class="text-gray-500 font-semibold text-lg"
-            ><i class="fa fa-table mr-3"></i>{$_("all-activities")}</span
-        >
-        <div class=" overflow-x-auto">
+{#if activities.length}
+    <Card.Root>
+        <Card.Header><h2 class="text-base font-semibold">{$_("all-activities")}</h2></Card.Header>
+        <Card.Content class="overflow-x-auto [&_th]:whitespace-nowrap">
             <SummitLogTable
                 summitLogs={activities}
                 handle={page.params.handle!}
@@ -1134,13 +1064,9 @@
                 compactElevationHeaders
                 categoryColorMap={activityCategoryColorMap}
             ></SummitLogTable>
-        </div>
-    </div>
-</div>
+        </Card.Content>
+    </Card.Root>
+{/if}
 
-<DateRangeModal
-    bind:this={periodRangeModal}
-    start={filter.startDate}
-    end={filter.endDate}
-    onapply={handleCustomPeriodApply}
+<DateRangeModal bind:this={periodRangeModal} start={filter.startDate} end={filter.endDate} onapply={handleCustomPeriodApply}
 ></DateRangeModal>

@@ -1,25 +1,181 @@
 <script lang="ts">
-    import { goto } from "$app/navigation";
+    import { afterNavigate, goto } from "$app/navigation";
     import { page } from "$app/state";
+    import { _, locale } from "svelte-i18n";
+    import { Collapsible } from "bits-ui";
+    import ChevronDown from "@lucide/svelte/icons/chevron-down";
+    import { displayCategoryName } from "#lib/util/category_util.ts";
+    import { plazaFilters } from "#lib/models/site_settings.ts";
+    import { normalizeTrailSearchFilterSections } from "#lib/models/trail_search_settings.ts";
     import MetaTags from "#lib/components/base/meta_tags.svelte";
     import Pagination from "#lib/components/base/pagination.svelte";
     import TrailCard from "#lib/components/publishing/trail_card.svelte";
-    import { _ } from "svelte-i18n";
-    let { data } = $props();
-    function paginate(next: number) { const url = new URL(page.url.href); url.searchParams.set("page", String(next)); void goto(url, { reset: false }); }
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import { Input } from "#lib/components/ui/input/index.ts";
+    import { Label } from "#lib/components/ui/label/index.ts";
+    import * as Sheet from "#lib/components/ui/sheet/index.ts";
+    import * as NativeSelect from "#lib/components/ui/native-select/index.ts";
+    import * as Empty from "#lib/components/ui/empty/index.ts";
+    import Route from "@lucide/svelte/icons/route";
+    import Search from "@lucide/svelte/icons/search";
+    import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+    import type { PageProps } from "./$types";
+
+    let { data }: PageProps = $props();
+    let filtersOpen = $state(false);
+    let query = $derived(data.query.q);
+    let sort = $derived(data.query.sort);
+    const filterKeys = ["category", "difficulty", "distance"] as const;
+    const placement = $derived(normalizeTrailSearchFilterSections(data.siteSettings.search));
+    const common = $derived(filterKeys.filter((key) => placement[plazaFilters[key]] === "general"));
+    const advanced = $derived(filterKeys.filter((key) => placement[plazaFilters[key]] === "advanced"));
+    const filters = $derived(filterKeys.filter((key) => data.query[key]).length);
+    const filtered = $derived(filters > 0 || !!data.query.q || data.query.sort !== "-created");
+    afterNavigate(() => (filtersOpen = false));
+    function paginate(next: number) {
+        const url = new URL(page.url.href);
+        url.searchParams.set("page", String(next));
+        void goto(url, { reset: false });
+    }
 </script>
+
+{#snippet field(key: (typeof filterKeys)[number])}
+    <div class="space-y-2">
+        {#if key === "category"}
+            <Label for="trail-category">{$_("category")}</Label>
+            <NativeSelect.Root id="trail-category" name="category" value={data.query.category} class="w-full">
+                <NativeSelect.Option value="">{$_("publishing-all-categories")}</NativeSelect.Option>
+                {#each data.categories as category (category.id)}<NativeSelect.Option value={category.id}>
+                        {displayCategoryName(category, $locale, $_)}
+                    </NativeSelect.Option>{/each}
+            </NativeSelect.Root>
+        {:else if key === "difficulty"}
+            <Label for="trail-difficulty">{$_("difficulty")}</Label>
+            <NativeSelect.Root id="trail-difficulty" name="difficulty" value={data.query.difficulty} class="w-full">
+                <NativeSelect.Option value="">{$_("publishing-any-difficulty")}</NativeSelect.Option>
+                {#each ["easy", "moderate", "difficult"] as difficulty}<NativeSelect.Option value={difficulty}>
+                        {$_(difficulty)}
+                    </NativeSelect.Option>{/each}
+            </NativeSelect.Root>
+        {:else if key === "distance"}
+            <Label for="trail-distance">{$_("distance")}</Label>
+            <NativeSelect.Root id="trail-distance" name="distance" value={data.query.distance} class="w-full">
+                <NativeSelect.Option value="">{$_("publishing-any-distance")}</NativeSelect.Option>
+                <NativeSelect.Option value="short">≤ 10 km</NativeSelect.Option>
+                <NativeSelect.Option value="medium">10–20 km</NativeSelect.Option>
+                <NativeSelect.Option value="long">&gt; 20 km</NativeSelect.Option>
+            </NativeSelect.Root>
+        {/if}
+    </div>
+{/snippet}
+
 <MetaTags title={`${$_("publishing-plaza-title")} | VoyageTrack`} />
 <main class="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-8 sm:py-10">
-    <header class="space-y-2"><p class="text-sm font-medium uppercase tracking-widest text-content/60">VoyageTrack / {$_("publishing-explore")}</p><h1 class="text-3xl font-bold sm:text-4xl">{$_("publishing-plaza-title")}</h1><p class="max-w-3xl text-content/70">{$_("publishing-plaza-description")}</p></header>
-    <form action="/trails" method="GET" class="grid gap-3 rounded-xl border border-input-border bg-background p-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]" aria-label={$_("publishing-filter-routes")}>
-        <label class="min-w-0 space-y-1 text-sm"><span>{$_("publishing-search-route")}</span><input type="search" name="q" value={data.query.q} maxlength="200" class="w-full min-h-11 rounded-lg border border-input-border bg-background px-3" placeholder={$_("publishing-search-placeholder")} /></label>
-        <label class="min-w-0 space-y-1 text-sm"><span>{$_("category")}</span><select name="category" value={data.query.category} class="w-full min-h-11 rounded-lg border border-input-border bg-background px-3"><option value="">{$_("publishing-all-categories")}</option>{#each data.categories as category}<option value={category.id}>{category.name}</option>{/each}</select></label>
-        <label class="min-w-0 space-y-1 text-sm"><span>{$_("difficulty")}</span><select name="difficulty" value={data.query.difficulty} class="w-full min-h-11 rounded-lg border border-input-border bg-background px-3"><option value="">{$_("publishing-any-difficulty")}</option>{#each ["easy", "moderate", "difficult"] as difficulty}<option value={difficulty}>{$_(difficulty)}</option>{/each}</select></label>
-        <label class="min-w-0 space-y-1 text-sm"><span>{$_("distance")}</span><select name="distance" value={data.query.distance} class="w-full min-h-11 rounded-lg border border-input-border bg-background px-3"><option value="">{$_("publishing-any-distance")}</option><option value="short">≤ 10 km</option><option value="medium">10–20 km</option><option value="long">&gt; 20 km</option></select></label>
-        <label class="min-w-0 space-y-1 text-sm"><span>{$_("publishing-sort")}</span><select name="sort" value={data.query.sort} class="w-full min-h-11 rounded-lg border border-input-border bg-background px-3"><option value="-created">{$_("publishing-sort-newest")}</option><option value="name">{$_("publishing-sort-name")}</option><option value="distance">{$_("publishing-sort-shortest")}</option><option value="-distance">{$_("publishing-sort-longest")}</option></select></label>
-        <button class="btn-primary min-h-11 self-end" type="submit">{$_("publishing-search")}</button>
-    </form>
-    <div class="flex flex-wrap items-center justify-between gap-3 text-sm"><p class="text-content/70">{$_("publishing-results", {values:{count:data.trails.totalItems}})}</p>{#if data.query.q || data.query.category || data.query.difficulty || data.query.distance}<a href="/trails" class="min-h-11 inline-flex items-center underline underline-offset-4">{$_("publishing-clear-filters")}</a>{/if}</div>
-    {#if data.trails.items.length}<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{#each data.trails.items as trail (trail.id)}<TrailCard {trail} />{/each}</div>{:else}<section class="rounded-xl border border-dashed border-input-border p-12 text-center"><i class="fa fa-route mb-4 text-3xl text-content/40" aria-hidden="true"></i><h2 class="text-xl font-semibold">{$_("publishing-no-routes")}</h2><p class="mt-2 text-content/70">{$_("publishing-no-routes-description")}</p><a href="/trails" class="btn-secondary mt-5 inline-flex min-h-11 items-center">{$_("publishing-clear-filters")}</a></section>{/if}
-    <Pagination page={data.trails.page} perPage={data.trails.perPage} totalPages={data.trails.totalPages} onpagination={paginate} />
+    <header class="space-y-2">
+        <h1 class="text-3xl font-bold sm:text-4xl">{$_("publishing-plaza-title")}</h1>
+        <p class="max-w-3xl text-muted-foreground">{$_("publishing-plaza-description")}</p>
+    </header>
+    <Sheet.Root bind:open={filtersOpen}>
+        <form
+            action="/trails"
+            method="GET"
+            role="search"
+            aria-label={$_("publishing-filter-routes")}
+            class="flex flex-wrap items-center gap-3"
+        >
+            <div class="relative min-w-0 flex-1 @2xl/public:basis-60">
+                <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                    type="search"
+                    name="q"
+                    bind:value={query}
+                    aria-label={$_("publishing-search-route")}
+                    maxlength={200}
+                    class="h-11 bg-muted pl-10"
+                    placeholder={$_("publishing-search-placeholder")}
+                />
+            </div>
+            {#each filterKeys as key}
+                {#if data.query[key]}<input type="hidden" name={key} value={data.query[key]} />{/if}
+            {/each}
+            <Button class="h-11 px-6" type="submit">{$_("publishing-search")}</Button>
+            <div class="flex w-full items-center gap-3 @2xl/public:w-auto">
+                <Sheet.Trigger>
+                    {#snippet child({ props })}
+                        <Button {...props} variant={filters ? "secondary" : "outline"} class="h-11 flex-1 px-4 @2xl/public:flex-none">
+                            <SlidersHorizontal />{filters
+                                ? $_("publishing-filters-count", { values: { count: filters } })
+                                : $_("publishing-filters")}
+                        </Button>
+                    {/snippet}
+                </Sheet.Trigger>
+
+                <NativeSelect.Root
+                    name="sort"
+                    bind:value={sort}
+                    aria-label={$_("publishing-sort")}
+                    onchange={(event) => event.currentTarget.form?.requestSubmit()}
+                    class="min-w-36 flex-1 @2xl/public:w-44 @2xl/public:flex-none [&>select]:h-11"
+                >
+                    <NativeSelect.Option value="-created">{$_("publishing-sort-newest")}</NativeSelect.Option>
+                    <NativeSelect.Option value="name">{$_("publishing-sort-name")}</NativeSelect.Option>
+                    <NativeSelect.Option value="distance">{$_("publishing-sort-shortest")}</NativeSelect.Option>
+                    <NativeSelect.Option value="-distance">{$_("publishing-sort-longest")}</NativeSelect.Option>
+                </NativeSelect.Root>
+            </div>
+        </form>
+        <Sheet.Content class="overflow-y-auto p-5 sm:p-6">
+            <Sheet.Header class="p-0 pr-8">
+                <Sheet.Title>{$_("publishing-filter-routes")}</Sheet.Title>
+                <Sheet.Description class="sr-only">{$_("publishing-plaza-description")}</Sheet.Description>
+            </Sheet.Header>
+            <form action="/trails" method="GET" class="flex flex-1 flex-col gap-5 pt-4">
+                <input type="hidden" name="q" value={query} />
+                <input type="hidden" name="sort" value={sort} />
+                {#each common as key}{@render field(key)}{/each}
+                {#if advanced.length}
+                    <Collapsible.Root open={!common.length || advanced.some((key) => !!data.query[key])}>
+                        <Collapsible.Trigger
+                            class="flex min-h-10 w-full items-center justify-between text-sm font-medium data-[state=open]:[&_svg]:rotate-180"
+                        >
+                            {$_("trail-search-more")}<ChevronDown class="size-4" />
+                        </Collapsible.Trigger>
+                        <Collapsible.Content forceMount class="space-y-5 pt-2 data-[state=closed]:hidden">
+                            {#each advanced as key}{@render field(key)}{/each}
+                        </Collapsible.Content>
+                    </Collapsible.Root>
+                {/if}
+                <Sheet.Footer class="gap-2 p-0">
+                    <Button type="submit" class="h-11">{$_("publishing-apply-filters")}</Button>
+                    <Button href="/trails" variant="outline" class="h-11">{$_("publishing-clear-filters")}</Button>
+                </Sheet.Footer>
+            </form>
+        </Sheet.Content>
+    </Sheet.Root>
+    <div class="flex min-h-9 items-center justify-between gap-3 text-sm">
+        <p class="text-muted-foreground">{$_("publishing-results", { values: { count: data.trails.totalItems } })}</p>
+        {#if filtered}<Button href="/trails" variant="link">{$_("publishing-clear-filters")}</Button>{/if}
+    </div>
+    {#if data.trails.items.length}
+        <div class="grid gap-5 @2xl/public:grid-cols-2 @5xl/public:grid-cols-3">
+            {#each data.trails.items as trail (trail.id)}<TrailCard {trail} />{/each}
+        </div>
+    {:else}
+        <Empty.Root class="min-h-72 border border-border bg-muted/50">
+            <Empty.Header>
+                <Empty.Media variant="icon" class="size-12 bg-accent text-accent-foreground">
+                    <Route class="size-6" />
+                </Empty.Media>
+                <h2 class="text-xl font-semibold">{$_("publishing-no-routes")}</h2>
+                <Empty.Description>{$_("publishing-no-routes-description")}</Empty.Description>
+            </Empty.Header>
+            {#if !filtered}<Button href="/map" variant="outline">{$_("publishing-view-map")}</Button>{/if}
+        </Empty.Root>
+    {/if}
+    <Pagination
+        page={data.trails.page}
+        perPage={data.trails.perPage}
+        totalPages={data.trails.totalPages}
+        onpagination={paginate}
+    />
 </main>

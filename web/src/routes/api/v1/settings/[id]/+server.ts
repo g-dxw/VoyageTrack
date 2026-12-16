@@ -77,7 +77,16 @@ export async function GET(event: RequestEvent) {
  */
 export async function POST(event: RequestEvent) {
     try {
-        const r = await update<Settings>(event, SettingsCreateSchema, Collection.settings)
+        // PocketBase replaces JSON fields. A consent change must not erase the
+        // account's historical preferences (still readable by older clients).
+        const schema = SettingsCreateSchema.transform(data => {
+            const previous = event.locals.settings;
+            if (previous?.id === event.params.id && data.behavior && Object.keys(data.behavior).length === 1) {
+                data.behavior = { ...previous?.behavior, ...data.behavior };
+            }
+            return data;
+        });
+        const r = await update<Settings>(event, schema, Collection.settings)
         return Response.json(r);
     } catch (e: any) {
         return handleError(e);

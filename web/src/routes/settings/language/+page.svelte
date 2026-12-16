@@ -1,74 +1,84 @@
 <script lang="ts">
-    import { page } from "$app/state";
-    import RadioGroup, {
-        type RadioItem,
-    } from "#lib/components/base/radio_group.svelte";
-    import Select, {
-        type SelectItem,
-    } from "#lib/components/base/select.svelte";
-    import type { Language } from "#lib/models/settings.ts";
+    import { _ } from "svelte-i18n";
+    import { Language, type Settings } from "#lib/models/settings.ts";
     import { localePreferenceCookie } from "#lib/i18n/preference.ts";
     import { settings_update } from "#lib/stores/settings_store.ts";
-    import { _ } from "svelte-i18n";
+    import { show_toast } from "#lib/stores/toast_store.svelte.ts";
+    import * as Card from "#lib/components/ui/card/index.ts";
+    import * as RadioGroup from "#lib/components/ui/radio-group/index.ts";
+    import * as NativeSelect from "#lib/components/ui/native-select/index.ts";
+    import LanguageOptions from "#lib/components/language_options.svelte";
+    import { Label } from "#lib/components/ui/label/index.ts";
+    import type { PageProps } from "./$types";
 
-    const settings = page.data.settings;
+    let { data }: PageProps = $props();
+    const units = [
+        { value: "metric", example: "km · m · km/h" },
+        { value: "imperial", example: "mi · ft · mph" },
+    ];
+    let saving = $state(false);
+    let unit = $derived(data.settings?.unit ?? "metric");
+    let language = $derived(data.settings?.language ?? Language.en);
 
-    const languages: SelectItem[] = $derived([
-        { text: $_("czech"), value: "cs" },
-        { text: $_("english"), value: "en" },
-        { text: $_("german"), value: "de" },
-        { text: $_("spanish"), value: "es" },
-        { text: $_("basque"), value: "eu" },
-        { text: $_("french"), value: "fr" },
-        { text: $_("hungarian"), value: "hu" },
-        { text: $_("italian"), value: "it" },
-        { text: $_("dutch"), value: "nl" },
-        { text: $_("norwegian"), value: "no" },
-        { text: $_("polish"), value: "pl" },
-        { text: $_("portuguese"), value: "pt" },
-        { text: $_("russian"), value: "ru" },
-        { text: $_("chinese"), value: "zh" },
-    ]);
-
-    const units: RadioItem[] = $derived([
-        { text: $_("metric"), value: "metric" },
-        { text: $_("imperial"), value: "imperial" },
-    ]);
-
-    let selectedLanguage = $state(settings?.language ?? "en");
-
-    async function handleLanguageSelection(value: Language) {
-        await settings_update({
-            id: settings!.id,
-            language: value,
-        });
-        document.cookie = localePreferenceCookie(value, window.location.protocol === "https:");
-        window.location.reload();
-    }
-
-    async function handleUnitSelection(e: RadioItem) {
-        await settings_update({
-            id: settings!.id,
-            unit: e.value as "imperial" | "metric",
-        });
+    async function save(change: Pick<Settings, "language" | "unit">) {
+        if (saving || !data.settings?.id) return;
+        saving = true;
+        try {
+            await settings_update({ id: data.settings.id, ...change });
+            if (change.language) {
+                document.cookie = localePreferenceCookie(change.language, window.location.protocol === "https:");
+                window.location.reload();
+            }
+        } catch {
+            language = data.settings.language ?? Language.en;
+            unit = data.settings.unit ?? "metric";
+            show_toast({ type: "error", icon: "close", text: $_("error-saving-settings") });
+        } finally {
+            saving = false;
+        }
     }
 </script>
 
-<svelte:head>
-    <title>{$_("settings")} | wanderer</title>
-</svelte:head>
-<h2 class="text-2xl font-semibold">{$_("language")} & {$_("units")}</h2>
-<hr class="mt-3 mb-4 border-input-border" />
-<h4 class="text-xl font-medium mb-2">{$_("language")}</h4>
-<Select
-    items={languages}
-    bind:value={selectedLanguage}
-    onchange={handleLanguageSelection}
-></Select>
-<h4 class="text-xl font-medium mt-6 mb-2">{$_("units")}</h4>
-<RadioGroup
-    name="unit"
-    items={units}
-    selected={settings?.unit == "metric" ? 0 : 1}
-    onchange={handleUnitSelection}
-></RadioGroup>
+<Card.Root>
+    <Card.Header>
+        <h2 class="text-base font-semibold">
+            <Label for="account-language" class="text-base font-semibold">{$_("language")}</Label>
+        </h2>
+        <Card.Description>{$_("personal-language-hint")}</Card.Description>
+    </Card.Header>
+    <Card.Content>
+        <NativeSelect.Root
+            id="account-language"
+            name="account-language"
+            class="w-full sm:max-w-xs"
+            disabled={saving || !data.settings?.id}
+            bind:value={language}
+            onchange={(event) => save({ language: event.currentTarget.value as Language })}
+        >
+            <LanguageOptions />
+        </NativeSelect.Root>
+    </Card.Content>
+</Card.Root>
+<Card.Root>
+    <Card.Header><h2 class="text-base font-semibold" id="units">{$_("units")}</h2></Card.Header>
+    <Card.Content>
+        <RadioGroup.Root
+            name="unit"
+            aria-labelledby="units"
+            disabled={saving || !data.settings?.id}
+            class="gap-3 sm:grid-cols-2"
+            bind:value={unit}
+            onValueChange={(value) => save({ unit: value as Settings["unit"] })}
+        >
+            {#each units as item (item.value)}
+                <Label
+                    for={item.value}
+                    class="cursor-pointer gap-3 rounded-lg border border-border p-4 leading-5 has-[[aria-checked=true]]:border-primary has-[[aria-checked=true]]:bg-accent/50"
+                >
+                    <RadioGroup.Item id={item.value} value={item.value} />
+                    <span>{$_(item.value)}<span class="block font-normal text-muted-foreground">{item.example}</span></span>
+                </Label>
+            {/each}
+        </RadioGroup.Root>
+    </Card.Content>
+</Card.Root>

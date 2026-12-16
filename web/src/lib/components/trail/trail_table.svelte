@@ -1,5 +1,6 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
+    import type { Snippet } from "svelte";
     import type { Trail, TrailFilter } from "#lib/models/trail.ts";
     import {
         formatDistance,
@@ -20,6 +21,7 @@
         onsort?: (value: any) => void;
         onTrailSelect?: (value: any) => void;
         trailHref?: (trail: Trail) => string;
+        itemActions?: Snippet<[Trail]>;
         onhover?: (trail?: Trail) => void;
     }
 
@@ -32,6 +34,7 @@
         onsort,
         onTrailSelect: onselect,
         trailHref,
+        itemActions,
         onhover,
     }: Props = $props();
 
@@ -110,7 +113,7 @@
 </script>
 
 <div
-    class="table-container w-full border border-input-border rounded-xl overflow-x-auto overflow-y-clip"
+    class="table-container relative w-full border border-input-border rounded-xl overflow-x-auto overflow-y-clip"
 >
     <table class="w-full">
         <thead>
@@ -168,7 +171,9 @@
                 {#each trails as trail}
                     <tr
                         class="border-t border-input-border cursor-pointer hover:bg-secondary-hover transition-colors"
-                        onclick={() => handleTrailClick(trail)}
+                        onclick={(event) => {
+                            if (!(event.target instanceof Element && event.target.closest("a, button"))) handleTrailClick(trail);
+                        }}
                         onmouseenter={() => onhover?.(trail)}
                         onmouseleave={() => onhover?.()}
                     >
@@ -187,11 +192,13 @@
                         <td
                             class="flex justify-between items-center text-sm relative"
                         >
-                            <div
-                                class="p-4 w-[75%] line-clamp-2 wrap-anywhere"
-                                title={trail.name}
-                            >
-                                {trail.name}
+                            <div class="p-4 w-[75%]">
+                                <div class="line-clamp-2 wrap-anywhere" title={trail.name}>{trail.name}</div>
+                                {#if itemActions}
+                                    <div class="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+                                        {@render itemActions(trail)}
+                                    </div>
+                                {/if}
                             </div>
                             <div class="flex flex-col items-center">
                                 {#if trail.expand && trail.expand.author}

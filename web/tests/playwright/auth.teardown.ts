@@ -5,7 +5,7 @@ teardown('delete user', async ({ page }) => {
     await page.locator("#delete-account").click();
     
     // Wait for modal to appear
-    const confirmButton = page.locator('dialog[open] button[name="delete"]');
+    const confirmButton = page.getByRole('alertdialog').locator('button[name="delete"]');
     await confirmButton.waitFor({ state: 'visible' });
     await confirmButton.click();
 

@@ -7,27 +7,18 @@
 
 <script lang="ts">
     import { categories, categories_index } from "#lib/stores/category_store.ts";
-    import {
-        categoryPreferences,
-        category_preferences_index,
-    } from "#lib/stores/category_preference_store.ts";
+    import { page } from "$app/state";
+    import { orderedCatalog } from "#lib/models/site_settings.ts";
     import {
         subcategories,
         subcategories_index,
     } from "#lib/stores/subcategory_store.ts";
     import {
-        subcategoryPreferences,
-        subcategory_preferences_index,
-    } from "#lib/stores/subcategory_preference_store.ts";
-    import {
-        designSelectableCategories,
         displayCategoryIcon,
         displayCategoryName,
         displaySubcategoryBadgeIcon,
         displaySubcategoryIcon,
         displaySubcategoryLabel,
-        sortedSubcategoriesByPreference,
-        subcategoryVisible,
     } from "#lib/util/category_util.ts";
     import { onDestroy, onMount } from "svelte";
     import { _, locale } from "svelte-i18n";
@@ -71,33 +62,20 @@
         value.startsWith("subcategory:") ? value.replace("subcategory:", "") : "",
     );
 
+    const rules = $derived(page.data.siteSettings?.categories);
+    const availableChildren = $derived(orderedCatalog($subcategories,rules?.subcategories ?? []));
     let items: CategoryPickerItem[] = $derived(
-        designSelectableCategories(
-            $categories,
-            $categoryPreferences,
-            $locale,
-            currentCategoryId,
-        ).flatMap((category): CategoryPickerItem[] => [
+        orderedCatalog($categories, rules?.categories ?? [])
+        .filter(item => item.visible || item.id === currentCategoryId)
+        .flatMap((category): CategoryPickerItem[] => [
             {
-                text: displayCategoryName(category, $locale),
+                text: displayCategoryName(category, $locale, $_),
                 value: `category:${category.id}`,
                 icon: displayCategoryIcon(category),
             },
-            ...sortedSubcategoriesByPreference(
-                $subcategories.filter(
-                    (subcategory) =>
-                        subcategory.category === category.id &&
-                        (subcategoryVisible(
-                            subcategory.id,
-                            $subcategoryPreferences,
-                        ) ||
-                            subcategory.id === selectedSubcategoryId),
-                ),
-                $subcategoryPreferences,
-                $locale,
-            )
+            ...availableChildren.filter(item => item.category === category.id && (item.visible || item.id === selectedSubcategoryId))
                 .map((subcategory) => ({
-                    text: displayCategoryName(category, $locale),
+                    text: displayCategoryName(category, $locale, $_),
                     detail: displaySubcategoryLabel(subcategory, $locale),
                     value: `subcategory:${subcategory.id}`,
                     icon: displaySubcategoryIcon(subcategory, category),
@@ -118,8 +96,6 @@
         await Promise.all([
             categories_index(),
             subcategories_index(),
-            category_preferences_index(),
-            subcategory_preferences_index(),
         ]);
     });
 

@@ -14,7 +14,10 @@ export class LayerManager {
     private addedListeners: Set<string> = new Set();
     private overpassActionFactory?: OverpassPopupActionFactory;
 
-    constructor(map: M.Map, options?: { overpassActionFactory?: OverpassPopupActionFactory }) {
+    private readonly styles: typeof baseMapStyles;
+
+    constructor(map: M.Map, options?: { overpassActionFactory?: OverpassPopupActionFactory, styles?: typeof baseMapStyles, base?: string }) {
+        this.styles = options?.styles ?? baseMapStyles;
         this.map = map;
         this.overpassActionFactory = options?.overpassActionFactory;
 
@@ -32,6 +35,9 @@ export class LayerManager {
         } else {
             this.state = defaultMapState
         }
+        // A stored overlay selection must not override the site's initial base map.
+        const base = options?.base ?? this.state.base;
+        this.state = { ...this.state, base: Object.hasOwn(this.styles, base) ? base : defaultMapState.base };
     }
 
     init() {
@@ -60,7 +66,7 @@ export class LayerManager {
         const oldState = this.state;
 
         if (oldState.base != newState.base || initialize) {
-            this.updateBaseLayer(baseMapStyles[newState.base])
+            this.updateBaseLayer(this.styles[newState.base])
         }
 
         for (const [name, active] of Object.entries(newState.overlays)) {

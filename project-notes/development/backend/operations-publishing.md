@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-Use this spec when changing trail authoring, role grants, submitted reviews, article/media delivery, or any legacy route that writes trail content. Phase one permits normal users to browse; operators author their own drafts, and reviewers decide submitted versions. Homepage curation remains a separate permission.
+Use this spec when changing trail authoring, role grants, submitted reviews, article/media delivery, or any legacy route that writes trail content. Signed-in users can maintain a private GPX library and request publication of their uploads. Operators can also create standalone drafts. Reviewers decide submitted versions. Homepage curation remains a separate permission.
 
 Owners: `db/routes/operations.go`, `db/routes/operations_review.go`, `db/util/operations_svg.go`; registration is centralized in `db/main.go`. Schema: `db/migrations/1793750400_operations_publishing.go`. Browser consumers use `web/src/lib/models/operations.ts` and the SvelteKit `/api/v1/operations` proxy. No service account or elevated credentials belong in that proxy.
 
@@ -22,11 +22,18 @@ All Go paths below start with `/operations`; Web uses `/api/v1/operations` with 
 | Method and suffix | Payload / response |
 |---|---|
 | `GET /permissions` | `{canOperate, canReview}`; anonymous gets false/false |
+| `GET /personal-tracks?page=` | Current user's private tracks, newest first, 20 per page; optional `publication: {id,status,reason,trailId}` |
+| `POST /personal-tracks` | Multipart `{name,file}` with GPX → 201 `{id,name,created,track}` |
+| `GET /personal-tracks/{id}/track` | Owner's GPX only; another user receives 404 |
+| `DELETE /personal-tracks/{id}` | Owner only → `{id}` |
+| `POST /personal-tracks/{id}/draft` | JSON `{}` → `{id}` of the existing or new application; no submission |
+| `GET /personal-publications?trails=id1,id2` | Current owner's personal applications for up to 100 published trail IDs → `Array<{id,status,reason,trailId}>` |
+| `/personal-drafts/{id}` | Same GET/PUT, GET track, POST submit and asset mutations as `/drafts/{id}`; only the owner of a personal draft; no replacement of the original upload |
 | `GET /drafts?page=&status=&q=` | Own operator `ListResult<Draft>` |
 | `POST /drafts` | JSON `{name?, trailId?}` → `Draft`; optional own legacy adoption is idempotent |
 | `GET /legacy-trails?page=` | Own `ListResult<{id,name,public,distance,elevation_gain}>` |
 | `GET /drafts/{id}` | Own current `Draft` |
-| `PUT /drafts/{id}` | JSON `{revision,name,document}` → full updated `Draft` |
+| `PUT /drafts/{id}` | JSON `{revision,name,document}` or multipart `{changes: JSON of the same object, file: edited GPX}` → full updated `Draft` |
 | `POST /drafts/{id}/track` | Multipart `{revision,file}` with GPX → full updated `Draft` |
 | `GET /drafts/{id}/track` | Owning operator's current GPX |
 | `POST /drafts/{id}/assets` | Multipart `{revision,file,category,title,caption,waypoint?}` → `Draft` |
@@ -46,13 +53,20 @@ Collections:
 |---|---|
 | `content_operators`: unique required `user → users` | All five rules nil; superuser provisions grants |
 | `content_reviewers`: unique required `user → users` | Independent locked reviewer grants |
-| `trail_drafts`: `owner`, `author`, optional unique `trail`, `name`, `revision`, `status`, `document`, `track`, protected `gpx`, `reason`, `published` | All native rules nil |
+| `personal_tracks`: required `owner → users`, `name`, `track`, protected `gpx`, `created` | All native rules nil. Deleting the owner cascades. |
+| `trail_drafts`: `owner`, `author`, optional unique `trail` and `personal_track`, `name`, `revision`, `status`, `document`, `track`, protected `gpx`, `reason`, `published` | All native rules nil |
 | `trail_assets`: `owner`, `draft`, protected immutable `file`, `category`, `title`, `caption`, `waypoint` | All native rules nil |
 | `trail_submissions`: `owner`, `draft`, `trail`, `reviewer`, decision `revision`, `source_revision`, frozen `snapshot`, protected copied `gpx`, `status`, `reason`, `reviewed_at` | All native rules nil; unique pending submission per draft |
 | `waypoints.operations_draft` | Identifies managed point records; existing read rules retained |
 | `trails.operations_cover`, `operations_cover_asset` | Identify the approved cover derivative in legacy `photos`; photo capacity100 reserves one managed slot alongside99 historical photos |
 
 Migration does not grant roles, delete old trails, change historical read rules, or fabricate approvals.
+
+`db/routes/personal_tracks.go` and `db/migrations/1797379200_personal_tracks.go` isolate personal uploads from publication. The caller must be an authenticated `users` record. Its ID is the only owner source and scopes every query, even for operators and reviewers. Validate GPX and derive metrics before saving a single record; never create a trail, search document, draft or submission from this endpoint.
+
+`db/routes/personal_publication.go` and `1797382800_personal_publication.go` bind at most one application to a personal upload. The draft carries a separate GPX copy and the member's local actor. Only explicitly registered member routes accept the owner check without an operator grant, and only for drafts with a nonempty `personal_track`. The submission snapshot includes only referenced images for these drafts. The original GPX is never redacted by editing waypoint blocks.
+
+Pending applications block source deletion. Deleting an unpublished upload also removes its draft, submissions and images. A published application survives removal of the private source. Its owner can access the current draft from personal publication history; the approved article response has no owner-only editing link. Account deletion removes personal applications and their dependent records in the account transaction.
 
 ## 3. Contracts (roles, payloads, files, environment)
 
@@ -78,14 +92,17 @@ Use `content_reviewers` for the independent review grant. Normal users cannot re
 ### DTO and document shape
 
 ```ts
-type ArticleDocument = {summary:string;coverAssetId:string;blocks:ContentBlock[]};
+type ArticleDocument = {
+  summary:string;coverAssetId:string;blocks:ContentBlock[];
+  details?:{location:string;difficulty:''|'easy'|'moderate'|'difficult';category:string;subcategory:string;tags:string[]};
+};
 type ContentBlock = {
   id:string; type:'text'|'media'|'waypoint'; title:string;
   html?:string; assetIds?:string[];
-  point?:{name:string;description:string;lat?:number;lon?:number;distance?:number};
+  point?:{name:string;description:string;lat?:number;lon?:number;distance?:number;icon?:string;hidden?:boolean};
 };
 type Draft = {
-  id:string; name:string; revision:number;
+  id:string; name:string; revision:number; personal?:boolean;
   status:'draft'|'pending'|'returned'|'published';
   document:ArticleDocument;
   track:null|{filename:string;date:string;distance:number;elevation_gain:number;
@@ -103,6 +120,10 @@ type Asset = {
 - `Publication` is `{submissionId,trailId,name,document,track,assets,author:{name,handle},publishedAt}`. Only currently referenced approved assets are included.
 - Lists are `{page,perPage,totalItems,totalPages,items}` with20 items/page. Empty `blocks`, `assets`, and `items` are `[]`, never null. Missing draft GPX means `track:null`.
 - Metrics are meters and **seconds**. Date is `YYYY-MM-DD` when available. Backend parses and calculates GPX metrics even when Web converted another format to GPX.
+- A multipart PUT validates the edited GPX, recomputes metrics and commits the file
+  and article under one ownership and revision check. It never writes `personal_tracks`.
+  A pending draft is immutable. Only approval materializes the submitted details and
+  visible, geolocated points in the public trail. Hiding a point does not redact GPX.
 - Every content/track/media mutation returns the full draft and revision from its own write transaction. A later save must not supply the revision used for submission. Client-supplied owner, author, or public fields are rejected, not trusted.
 - Article limit100 blocks; block IDs unique `[A-Za-z0-9_-]{1,80}`. Names/titles at most255 Unicode code points, summary/caption/reason4000, media waypoint association80. Library at most99 images; block media references at most99. All references must belong to the same owning draft.
 - Article and point HTML uses current `util.SanitizeHTMLText`, including its existing link policy; do not broaden legacy `trails.description` to embed arbitrary media. Render uploaded media separately by asset ID.
@@ -123,7 +144,7 @@ A pre-commit storage failure keeps the submission pending and rolls back all tra
 
 `Asset.url` is `/api/v1/operations/assets/{id}/{encodedFilename}`. Authorization is:
 
-- Owning operator for that draft's files.
+- Owning operator for an operator draft, or the owning member for a personal draft.
 - Reviewer for assets contained in a submitted snapshot; never for later unsubmitted uploads.
 - Anonymous access only when referenced by the current approved document and its trail **and author** pass actual anonymous `CanAccessRecord` view rules with no caller auth/share query.
 
@@ -133,7 +154,7 @@ Images are at most20 MiB, JPEG/PNG/WebP or validated static SVG. MIME selects th
 
 ### Legacy write fences and runtime
 
-After the workflow schema exists, native human create/update/delete hooks deny trails, waypoints, summit logs, comments, likes, and trail shares for normal users, including operators. Custom merge/category-remap writes are fenced, and old plugin import sync/cron cannot write around review. New imports must target drafts. Preserve trusted internal/federation/derived `app.Save` behavior; do not install a global model-save prohibition. Superuser maintenance and old unit-fixture schemas without this migration retain their intended paths.
+After the workflow schema exists, native human create/update/delete hooks deny trails, waypoints, summit logs, comments, likes, and trail shares for normal users, including operators. Custom merge/category-remap writes are fenced, and old plugin import sync/cron cannot write around review. Imports intended for publication must target drafts. Preserve trusted internal/federation/derived `app.Save` behavior; do not install a global model-save prohibition. Superuser maintenance and old unit-fixture schemas without this migration retain their intended paths.
 
 Runtime uses existing `POCKETBASE_ENCRYPTION_KEY` (32 characters), `MEILI_URL`, `MEILI_MASTER_KEY`, and `ORIGIN`. No CDN or Agent/MCP environment is introduced. For tests, use a fresh isolated PB directory and search service; never run old shared teardown/migrations against a human database.
 

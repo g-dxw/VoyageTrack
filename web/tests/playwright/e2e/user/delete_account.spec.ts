@@ -18,7 +18,7 @@ test.describe('account deletion when the server rejects it', () => {
 
         await page.goto('/settings/account', { waitUntil: 'networkidle' });
         await page.locator('#delete-account').click();
-        await page.locator('dialog[open] button[name="delete"]').click();
+        await page.getByRole('alertdialog').locator('button[name="delete"]').click();
 
         await expect(page.getByRole('alert')).toContainText('Error deleting account');
         await expect(page).toHaveURL('/settings/account');

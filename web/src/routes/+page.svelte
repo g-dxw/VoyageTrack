@@ -1,8 +1,11 @@
 <script lang="ts">
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import * as Empty from "#lib/components/ui/empty/index.ts";
+    import Mountain from "@lucide/svelte/icons/mountain-snow";
+    import ArrowRight from "@lucide/svelte/icons/arrow-right";
     import { sanitizeHTML } from "#lib/util/sanitize_html.ts";
     import { localizeAboutMarkdown } from "#lib/i18n/about.ts";
     import { goto } from "$app/navigation";
-    import { page } from "$app/state";
     import Search, {
         type SearchItem,
     } from "#lib/components/base/search.svelte";
@@ -124,7 +127,7 @@
     <meta name="description" content={intro} />
 </svelte:head>
 
-<main class="homepage-content mx-auto w-full max-w-7xl px-4 sm:px-8 lg:px-12">
+<main class="homepage-content mx-auto w-full max-w-7xl px-4 sm:px-8 @6xl/public:px-12">
     <section class="hero relative isolate grid min-w-0 grid-cols-1 items-center gap-8 py-8 lg:grid-cols-2 lg:gap-6 lg:py-10" aria-labelledby="home-heading">
         <svg class="hero-contours pointer-events-none absolute hidden lg:block" viewBox="0 0 1000 520" fill="none" aria-hidden="true" focusable="false">
             <g stroke="currentColor" stroke-width="1">
@@ -141,10 +144,7 @@
             <p class="home-copy home-muted max-w-md text-base leading-relaxed">
                 {intro}
             </p>
-            <a class="home-action home-primary" href="/trails">
-                {$_("home-browse-trails")}
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
-            </a>
+            <Button size="lg" class="h-11 gap-3 px-4 text-base font-semibold motion-reduce:transition-none" href="/trails">{$_("home-browse-trails")}<ArrowRight /></Button>
             <div class="home-search w-full max-w-lg">
                 <Search
                     onupdate={search}
@@ -171,32 +171,24 @@
                     <p class="home-copy home-muted text-base">{$_("home-featured-description")}</p>
                 {/if}
             </div>
-            <a class="home-text-link inline-flex min-h-11 items-center gap-2 font-semibold" href="/trails">
-                {$_("home-browse-all-trails")}
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
-            </a>
+            <Button variant="link" class="min-h-11 gap-2 px-0 font-semibold" href="/trails">{$_("home-browse-all-trails")}<ArrowRight /></Button>
         </div>
         {#if data.featuredTrails.length > 0}
-            <ul class="grid min-w-0 grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-label={$_("home-featured-title")}>
+            <ul class="grid min-w-0 grid-cols-1 gap-6 @2xl/public:grid-cols-2 @5xl/public:grid-cols-3" aria-label={$_("home-featured-title")}>
                 {#each data.featuredTrails as featured (featured.trail.id)}
                     <li class="min-w-0"><FeaturedTrailCard {featured} /></li>
                 {/each}
             </ul>
         {:else}
-            <div class="home-empty flex min-h-60 flex-col items-center justify-center gap-4 rounded-xl border border-input-border px-6 py-10 text-center" data-testid="home-featured-empty">
-                <svg class="home-empty-landscape" viewBox="0 0 120 80" width="96" height="64" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
-                    <path d="m10 65 25-39 17 23 21-34 37 50H10Z" stroke-linejoin="round" />
-                    <path d="m62 33 11-18 12 19-12-6-11 5Zm-37 9 10-16 11 15-11-4-10 5Z" stroke-linejoin="round" />
-                    <path d="M37 69c8-11 45-8 46-17 0-4-11-4-8-9" stroke-dasharray="3 4" />
-                    <circle cx="22" cy="17" r="5" />
-                </svg>
+            <Empty.Root class="min-h-60 border border-solid border-border bg-muted" data-testid="home-featured-empty">
+                <Empty.Media variant="icon" class="size-12 bg-accent text-accent-foreground"><Mountain class="size-6" /></Empty.Media>
                 <h3 class="text-xl font-semibold">
                     {$_(data.featuredTrailsUnavailable ? "home-featured-unavailable-title" : "home-featured-empty-title")}
                 </h3>
                 <p class="home-copy home-muted max-w-xl" role={data.featuredTrailsUnavailable ? "status" : undefined}>
                     {$_(data.featuredTrailsUnavailable ? "home-featured-unavailable" : "home-featured-empty")}
                 </p>
-            </div>
+            </Empty.Root>
         {/if}
     </section>
 
@@ -220,13 +212,7 @@
                     {@html sanitizeHTML(data.about || about)}
                 </div>
             </section>
-            {#if page.data.user && page.data.operationsPermissions?.userId === page.data.user.id && page.data.operationsPermissions.canOperate}
-                <a class="home-action home-secondary" href="/operations">{$_("publishing-operator-workspace")} <span aria-hidden="true">→</span></a>
-            {:else if page.data.user && page.data.operationsPermissions?.userId === page.data.user.id && page.data.operationsPermissions.canReview}
-                <a class="home-action home-secondary" href="/admin/reviews">{$_("publishing-review-title")} <span aria-hidden="true">→</span></a>
-            {:else}
-                <a class="home-action home-secondary" href="/trails">{$_("publishing-browse-routes")} <span aria-hidden="true">→</span></a>
-            {/if}
+            <Button variant="outline" size="lg" class="h-11 px-4 text-base font-semibold" href="/trails">{$_("publishing-browse-routes")} <ArrowRight /></Button>
         </div>
     </section>
 </main>
@@ -261,7 +247,7 @@
     }
 
     .home-eyebrow {
-        color: rgba(var(--content), .60);
+        color: var(--brand-ink);
         letter-spacing: .12em;
     }
 
@@ -271,63 +257,8 @@
         max-width: none;
     }
 
-    .home-action {
-        display: inline-flex;
-        min-height: 44px;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        padding: 8px 16px;
-        border: 1px solid rgba(var(--content));
-        border-radius: .5rem;
-        font-weight: 600;
-        transition: background-color 200ms cubic-bezier(.32, .72, 0, 1), color 200ms cubic-bezier(.32, .72, 0, 1);
-    }
-
-    .home-primary {
-        color: rgba(var(--background));
-        background: rgba(var(--content));
-    }
-
-    .home-primary:hover {
-        background: rgba(var(--content), .84);
-    }
-
-    .home-secondary {
-        background: rgba(var(--background), .78);
-    }
-
-    .home-secondary:hover {
-        color: rgba(var(--background));
-        background: rgba(var(--content));
-    }
-
-    .home-action:focus-visible,
-    .home-text-link:focus-visible {
-        outline: 2px solid rgba(var(--content));
-        outline-offset: 4px;
-        border-radius: .5rem;
-    }
-
-    .home-text-link:hover {
-        text-decoration: underline;
-        text-underline-offset: 4px;
-    }
-
-    .home-action:active {
-        transform: translateY(1px);
-    }
-
-    .home-empty {
-        background: rgba(var(--content), .025);
-    }
-
-    .home-empty-landscape {
-        color: rgba(var(--content), .36);
-    }
-
     .home-invitation {
-        background: rgba(var(--content), .05);
+        background: var(--brand-soft);
     }
 
     .invitation-landscape {
@@ -337,7 +268,7 @@
     }
 
     .landscape-sun {
-        fill: rgba(var(--background));
+        fill: rgb(var(--primary));
     }
 
     .landscape-back {
@@ -357,7 +288,7 @@
     }
 
     .landscape-trail {
-        stroke: rgba(var(--background), .86);
+        stroke: rgba(var(--primary), .86);
     }
 
     @media (max-width: 63.999rem) {
@@ -368,9 +299,4 @@
         }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .home-action {
-            transition: none;
-        }
-    }
 </style>

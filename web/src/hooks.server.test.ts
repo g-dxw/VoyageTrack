@@ -302,6 +302,27 @@ describe("API token authentication", () => {
         expect(resolve).toHaveBeenCalledOnce();
     });
 
+    it.each(["", `Bearer ${token}`])("allows an authenticated 2bulu conversion without an operator grant (%s)", async auth => {
+        const { event, resolve } = request("/api/v1/trail/import/2bulu", !auth, auth);
+        event.request = new Request(event.request, { method: "POST" });
+        expect((await handle({ event, resolve })).status).toBe(200);
+        expect(resolve).toHaveBeenCalledOnce();
+        expect(event.locals.user?.id).toBe(user.id);
+        expect(requests.filter(r => r.path === "/api/collections/users/auth-refresh")).toHaveLength(1);
+    });
+
+    it.each([
+        ["PUT", "/api/v1/trail/upload"], ["POST", "/api/v1/trail/import/2bulu/other"],
+        ["PUT", "/api/v1/trail/import/2bulu"], ["POST", "/api/v1/trail/form"],
+    ])("keeps the legacy write guard for %s %s", async (method, path) => {
+        const { event, resolve } = request(path, true, "");
+        event.request = new Request(event.request, { method });
+        const response = await handle({ event, resolve });
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({ message: "operations_legacy_write_disabled" });
+        expect(resolve).not.toHaveBeenCalled();
+    });
+
     it.each(["/settings/plugins", "/settings/maintenance/similar-trails"])("guards hidden operator settings on direct navigation to %s", async path => {
         const { event, resolve } = request(path, true, "");
         await expect(handle({ event, resolve })).rejects.toMatchObject({ status: 403 });

@@ -2,8 +2,8 @@ package routes
 
 import (
 	"errors"
-	"fmt"
 	"html"
+	"mime"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -41,7 +41,7 @@ func operationsSubmit(e *core.RequestEvent) error {
 			}
 			return opsError(409, "operations_review_pending")
 		}
-		if int64(r.GetInt("revision")) != *body.Revision {
+		if int64(r.GetInt("revision")) != *body.Revision || (r.GetString("personal_track") != "" && r.GetString("status") == "published") {
 			return opsError(409, "operations_revision_conflict")
 		}
 		doc, err := opsDocument(r)
@@ -58,6 +58,10 @@ func operationsSubmit(e *core.RequestEvent) error {
 		snapshot, err := opsDraft(app, r)
 		if err != nil {
 			return err
+		}
+		if snapshot.Personal {
+			// Only the selected cover and article images are submitted for review.
+			snapshot.Assets = opsArticleAssets(snapshot)
 		}
 		data, err := opsReadFile(app, r, "gpx")
 		if err != nil {
@@ -213,6 +217,9 @@ func operationsDecision(e *core.RequestEvent) error {
 				trail.Set("author", d.GetString("author"))
 			}
 			trail.Load(map[string]any{"name": snapshot.Name, "description": "<p>" + html.EscapeString(snapshot.Document.Summary) + "</p>", "public": true, "gpx": file, "date": track.Date, "distance": track.Distance, "elevation_gain": track.ElevationGain, "elevation_loss": track.ElevationLoss, "duration": track.Duration, "lat": track.Lat, "lon": track.Lon})
+			if details := snapshot.Document.Details; details != nil {
+				trail.Load(map[string]any{"location": details.Location, "difficulty": details.Difficulty, "category": details.Category, "subcategory": details.Subcategory, "tags": details.Tags})
+			}
 			if err = opsSyncApprovedCover(app, trail, d, snapshot.Document.CoverAssetID); err != nil {
 				return err
 			}
@@ -230,7 +237,7 @@ func operationsDecision(e *core.RequestEvent) error {
 				}
 			}
 			for _, block := range snapshot.Document.Blocks {
-				if block.Type != "waypoint" || block.Point == nil || block.Point.Lat == nil || block.Point.Lon == nil {
+				if block.Type != "waypoint" || block.Point == nil || block.Point.Hidden || block.Point.Lat == nil || block.Point.Lon == nil {
 					continue
 				}
 				p, err := opsNew(app, "waypoints")
@@ -238,6 +245,9 @@ func operationsDecision(e *core.RequestEvent) error {
 					return err
 				}
 				p.Load(map[string]any{"trail": trail.Id, "author": d.GetString("author"), "name": block.Point.Name, "description": block.Point.Description, "lat": *block.Point.Lat, "lon": *block.Point.Lon, "operations_draft": d.Id})
+				if block.Point.Icon != "" {
+					p.Set("icon", block.Point.Icon)
+				}
 				if block.Point.Distance != nil {
 					p.Set("distance_from_start", *block.Point.Distance)
 				}
@@ -308,6 +318,17 @@ func opsDocumentReferences(d OperationsDocument) map[string]bool {
 	return refs
 }
 
+func opsArticleAssets(snapshot OperationsDraft) []OperationsAsset {
+	refs := opsDocumentReferences(snapshot.Document)
+	assets := []OperationsAsset{}
+	for _, a := range snapshot.Assets {
+		if refs[a.ID] {
+			assets = append(assets, a)
+		}
+	}
+	return assets
+}
+
 // Articles and their images require the same anonymous access to both
 // the public trail and its author, even for a signed-in visitor.
 func opsPublicAuthor(app core.App, trailID string) (*core.Record, error) {
@@ -365,14 +386,7 @@ func operationsPublished(e *core.RequestEvent) error {
 		return err
 	}
 	snapshot := review.Snapshot
-	refs := opsDocumentReferences(snapshot.Document)
-	assets := []OperationsAsset{}
-	for _, a := range snapshot.Assets {
-		if refs[a.ID] {
-			assets = append(assets, a)
-		}
-	}
-	p := OperationsPublication{SubmissionID: s.Id, TrailID: id, Name: snapshot.Name, Document: snapshot.Document, Track: snapshot.Track, Assets: assets, PublishedAt: s.GetString("reviewed_at")}
+	p := OperationsPublication{SubmissionID: s.Id, TrailID: id, Name: snapshot.Name, Document: snapshot.Document, Track: snapshot.Track, Assets: opsArticleAssets(snapshot), PublishedAt: s.GetString("reviewed_at")}
 	p.Author.Name = author.GetString("preferred_username")
 	p.Author.Handle = "@" + author.GetString("preferred_username")
 	if author.GetString("domain") != "" && !author.GetBool("is_local") {
@@ -382,12 +396,21 @@ func operationsPublished(e *core.RequestEvent) error {
 	return e.JSON(200, p)
 }
 func opsCanReadAsset(e *core.RequestEvent, a *core.Record) (bool, error) {
-	operator, err := opsHasGrant(e.App, e.Auth, "content_operators")
-	if err != nil {
-		return false, err
-	}
-	if operator && (e.Auth.IsSuperuser() || a.GetString("owner") == e.Auth.Id) {
+	if e.Auth != nil && e.Auth.IsSuperuser() {
 		return true, nil
+	}
+	if e.Auth != nil && e.Auth.Collection().Name == "users" && a.GetString("owner") == e.Auth.Id {
+		draft, err := e.App.FindRecordById("trail_drafts", a.GetString("draft"))
+		if err != nil {
+			return false, err
+		}
+		if draft.GetString("owner") == e.Auth.Id && draft.GetString("personal_track") != "" {
+			return true, nil
+		}
+		operator, err := opsHasGrant(e.App, e.Auth, "content_operators")
+		if err != nil || operator {
+			return operator, err
+		}
 	}
 	reviewer, err := opsHasGrant(e.App, e.Auth, "content_reviewers")
 	if err != nil {
@@ -458,7 +481,7 @@ func operationsTrackGet(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	return opsServeTrack(e, d)
+	return opsServeTrack(e, d, "track.gpx")
 }
 func operationsReviewTrackGet(e *core.RequestEvent) error {
 	if err := opsRequire(e, e.App, true); err != nil {
@@ -472,9 +495,9 @@ func operationsReviewTrackGet(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	return opsServeTrack(e, s)
+	return opsServeTrack(e, s, "track.gpx")
 }
-func opsServeTrack(e *core.RequestEvent, record *core.Record) error {
+func opsServeTrack(e *core.RequestEvent, record *core.Record, filename string) error {
 	if record.GetString("gpx") == "" {
 		return opsError(404, "operations_not_found")
 	}
@@ -484,7 +507,7 @@ func opsServeTrack(e *core.RequestEvent, record *core.Record) error {
 	}
 	defer fs.Close()
 	e.Response.Header().Set("Content-Type", "application/gpx+xml")
-	e.Response.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", "track.gpx"))
+	e.Response.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 	e.Response.Header().Set("X-Content-Type-Options", "nosniff")
 	return fs.Serve(e.Response, e.Request, record.BaseFilesPath()+"/"+record.GetString("gpx"), "track.gpx")
 }

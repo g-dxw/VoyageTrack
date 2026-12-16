@@ -50,6 +50,8 @@ export async function buildPaginationFixture(dev: boolean) {
                         return response.json();
                     }
                 `;
+                // shadcn-svelte pagination pulls in Bits UI's rune modules.
+                if (id.endsWith('.svelte.js')) return compileModule(await readFile(id, 'utf8'), { filename: id, generate: 'client', dev }).js.code;
                 if (id.endsWith('.svelte.ts')) return compileModule((await transformWithOxc(await readFile(id, 'utf8'), id, { lang: 'ts', target: 'esnext' })).code, { filename: id, generate: 'client', dev }).js.code;
                 if (!id.endsWith('.svelte')) return;
                 let source: string;

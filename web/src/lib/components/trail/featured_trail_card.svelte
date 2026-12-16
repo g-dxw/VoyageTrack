@@ -87,12 +87,12 @@
     }
 
     .featured-card:active {
-        outline: 1px solid currentColor;
+        outline: 1px solid rgb(var(--primary));
         outline-offset: -1px;
     }
 
     .featured-card:focus-visible {
-        outline: 2px solid currentColor;
+        outline: 2px solid var(--brand-ink);
         outline-offset: 4px;
     }
 

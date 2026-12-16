@@ -837,10 +837,10 @@
 </svelte:head>
 
 <main
-    class="grid grid-cols-1 md:grid-cols-[400px_1fr] gap-x-1 gap-y-4 items-start"
+    class="grid grid-cols-1 @3xl/public:grid-cols-[23rem_minmax(0,1fr)] gap-x-1 gap-y-4 items-start"
 >
     <div
-        class="print-details md:sticky w-80 md:top-8 mx-auto md:ml-8 p-6 flex flex-col gap-y-4 border border-input-border rounded-3xl"
+        class="print-details @3xl/public:sticky w-80 max-w-full @3xl/public:top-[calc(var(--app-header-height)+1rem)] mx-auto p-6 flex flex-col gap-y-4 border border-input-border rounded-3xl"
     >
         <h1 class="text-4xl font-bold">{$_("print-trail")}</h1>
         <Select

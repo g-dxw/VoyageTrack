@@ -1,86 +1,33 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
     import { page } from "$app/state";
-    import Select, { type SelectItem } from "#lib/components/base/select.svelte";
     import { _ } from "svelte-i18n";
-    import type { Snippet } from "svelte";
-    interface Props {
-        children?: Snippet;
-    }
+    import { Label } from "#lib/components/ui/label/index.ts";
+    import * as NativeSelect from "#lib/components/ui/native-select/index.ts";
+    import { personalSettings } from "#lib/config/personal_navigation.ts";
+    import type { LayoutProps } from "./$types";
 
-    let { children }: Props = $props();
-
-    const canOperate = $derived(page.data.operationsPermissions?.userId === page.data.user?.id && page.data.operationsPermissions?.canOperate === true);
-    const settingsLinks: SelectItem[] = $derived([
-        { text: $_("profile"), value: "/settings/profile" },
-        { text: $_("my-account"), value: "/settings/account" },
-        { text: $_("privacy"), value: "/settings/privacy" },
-
-        {
-            text: $_("language") + " & " + $_("units"),
-            value: "/settings/language",
-        },
-        { text: $_("notifications"), value: "/settings/notifications" },
-        { text: $_("settings-search"), value: "/settings/search" },
-        { text: $_("map"), value: "/settings/map" },
-        { text: $_("categories"), value: "/settings/categories" },
-        ...(canOperate ? [
-            { text: $_("plugins"), value: "/settings/plugins" },
-            { text: $_("similar-trails"), value: "/settings/maintenance/similar-trails" },
-        ] : []),
-        {
-            text: $_("help"),
-            value: "https://wanderer.to/run/installation/quick",
-        },
-    ]);
-
-    const navigationItems = $derived(
-        settingsLinks.filter((item) => item.value.startsWith("/settings/")),
-    );
+    let { children }: LayoutProps = $props();
+    const section = $derived(personalSettings.find((item) => item.href === page.url.pathname));
 </script>
 
-<div
-    class="grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] max-w-6xl mx-4 md:mx-auto gap-x-6 items-start"
->
-    <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-end mb-4 md:hidden">
-        <Select
+<svelte:head><title>{$_(section?.label ?? "personal-settings")} · {$_("user-center")} · VoyageTrack</title></svelte:head>
+
+<div class="settings-content min-w-0 space-y-5">
+    <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 md:hidden">
+        <Label for="settings-section">{$_("personal-settings")}</Label>
+        <NativeSelect.Root
+            id="settings-section"
             name="settings-section"
-            label={$_("settings")}
-            items={navigationItems}
+            class="w-full bg-card"
             value={page.url.pathname}
-            onchange={(value: string) => goto(value)}
-            fullWidth
-        />
-        <a
-            class="btn-secondary inline-flex items-center justify-center gap-2"
-            href="https://wanderer.to/run/installation/quick"
-            target="_blank"
-            rel="noopener noreferrer"
+            onchange={(event) => goto(event.currentTarget.value)}
         >
-            <i class="fa fa-external-link text-sm" aria-hidden="true"></i>
-            {$_("help")}
-        </a>
-    </div>
-    <nav class="hidden md:block p-2 border border-input-border rounded-xl" aria-label={$_("settings")}>
-        <ul>
-            {#each settingsLinks as item}
-                {@const external = !item.value.startsWith("/settings/")}
-                <li>
-                    <a
-                        href={item.value}
-                        target={external ? "_blank" : undefined}
-                        rel={external ? "noopener noreferrer" : undefined}
-                        aria-current={item.value === page.url.pathname ? "page" : undefined}
-                        class="menu-item flex min-h-9 items-center px-3 py-2 text-sm leading-5 hover:bg-menu-item-background-hover focus-visible:bg-menu-item-background-focus focus-visible:outline-2 focus-visible:outline-input-border-focus transition-colors rounded-md"
-                        class:bg-menu-item-background-hover={item.value === page.url.pathname}
-                    >
-                        {item.text}
-                    </a>
-                </li>
+            {#each personalSettings as item (item.href)}
+                <NativeSelect.Option value={item.href}>{$_(item.label)}</NativeSelect.Option>
             {/each}
-        </ul>
-    </nav>
-    <div class="settings-content min-w-0">
-        {@render children?.()}
+        </NativeSelect.Root>
     </div>
+    <h1 class="text-3xl font-semibold tracking-tight max-md:sr-only">{$_(section?.label ?? "personal-settings")}</h1>
+    {@render children()}
 </div>

@@ -2,9 +2,10 @@
 
 ## 1. Scope / Trigger
 
-Use this contract when changing `/operations`, `/admin/reviews`, `/admin/resources`,
+Use this contract when changing `/admin`, `/operations`, `/admin/reviews`, `/admin/resources`,
+`/admin/plugins`, `/admin/similar-trails`,
 the public plaza/article/map, or their shared API, authentication and rendering.
-Phase one allows ordinary users to browse; operators edit their own drafts and
+Signed-in users can upload and request publication of their personal tracks; operators can create standalone drafts and
 reviewers decide submitted versions. Homepage curation remains an independent grant.
 The Go workflow owns authorization and publication. Web never uses a superuser
 credential to author or approve on behalf of the current user.
@@ -43,7 +44,7 @@ type Permissions = { canOperate: boolean; canReview: boolean };
 
 ### Identity and requests
 
-- Pages call `requireOperationsRole` on the server before loading private data.
+- Operator and review pages call `requireOperationsRole` on the server before loading private data.
   It checks a valid PocketBase session whose record ID equals `locals.user.id`,
   then asks Go for the specific grant. Profile fields such as `role` or `admin`
   never grant authoring or review access.
@@ -59,7 +60,8 @@ type Permissions = { canOperate: boolean; canReview: boolean };
   decoded JWT claims or falls back to cookies after rejecting an explicit token.
   Existing `wanderer_key...` authentication still uses `/auth/token`.
 - The proxy forwards only current-user authorization to the configured
-  `PUBLIC_POCKETBASE_URL`. Query keys are limited to page/status/q/revision;
+  `PUBLIC_POCKETBASE_URL`. Query keys are limited to `trails` for personal publication
+  history and page/status/q/revision for other routes;
   JSON creation, save, asset metadata and decision bodies use their schemas.
 - Responses use private/no-store and Vary Cookie/Authorization. File responses
   retain Content-Type, Content-Length, Content-Disposition, CSP and nosniff;
@@ -71,8 +73,32 @@ type Permissions = { canOperate: boolean; canReview: boolean };
 
 ### Data and editing
 
+- The owner's `/profile/@handle/trails` page offers a private upload library alongside
+  historical trails. The shared `track_import_form.svelte` accepts a file or a public
+  2bulu share message. Only the exact POST conversion route is exempt from the legacy
+  trail write guard for 2bulu. Authenticated `/personal-tracks` list, upload, download
+  and delete calls require ownership, independent of publication roles. See
+  [personal track imports](2bulu-import.md) for the runtime and API contract.
+- Only the owner's explicit action creates or reopens a personal draft. Its editor at
+  `/profile/@handle/trails/publish/{id}` checks the session and own profile before
+  loading `/personal-drafts/{id}`. Use `Draft.personal` for draft, media, preview and
+  submit paths. A member can edit the working route, but not replace the original
+  file or open the operator workspace without a grant.
+  Reviewers see a frozen submission only after explicit submission. Keep management
+  links off the public article. On the owner's history tab, match each page to
+  `/personal-publications?trails=...` and use the working status for its action,
+  even after the private upload is deleted.
+- `operations/draft_editor.svelte` is shared by both workspaces. Use the same
+  `RouteCanvas` and `RouteStage` for blank drawings and changes to an existing route.
+  Pin positions project onto actual GPX segments, never across a gap. The marker list
+  is sorted by distance and numbers only visible, located pins. Keep the document's
+  author-defined block order, stable IDs and photo references independent of numbering.
+- Route history stays in memory until Apply. Save the working GPX and document as a
+  single revision via multipart PUT when geometry changed; use JSON for content alone.
+  Original personal downloads are immutable. An edited preview must prefer draft
+  geometry and the edited pin list, including an explicitly empty list.
 - Distances/elevation are meters and duration is **seconds**.
-- All mutations carry revision. Accept the complete returned Draft and its new
+- Edits and submissions carry revision. Accept the complete returned Draft and its new
   revision. Pending is read-only. A 409 preserves local text, order and selection
   until the user explicitly chooses discard/reload. Reload the article and its
   revision together, including when the conflict occurs in the inline library.
@@ -94,14 +120,28 @@ type Permissions = { canOperate: boolean; canReview: boolean };
 
 ### Rendering, maps and compatibility
 
-- Platform routes share the monochrome `.homepage-shell` token scope and
-  `footer.platform-footer`; the hero and island remain specific to home. Tests
-  must distinguish shared chrome from page content rather than asserting that
-  the token wrapper disappears on the plaza.
-- Preserve desktop header CTA height 40px with scoped component CSS. The
-  unlayered `.btn-primary` rule in `css/components.css` overrides a layered
-  Tailwind `min-h-10` utility; adding that utility alone does not change its
-  computed 36px desktop height. Keep the measured typography regression.
+- Only public routes use `.homepage-shell`, the public header and footer.
+  The `(workspace)` SvelteKit layout owns `/admin`, `/admin/*` and `/operations*`;
+  their public URLs stay unchanged. Its shadcn-svelte sidebar becomes a sheet on
+  mobile. The account menu and workspace share one login and theme.
+- The public, personal and management headers share the same account menu. The
+  first row pairs the username with “Personal center” and links to the owner's
+  profile. It is followed by personal settings, open workspace (only for a
+  granted user) and logout. On mobile these actions are also in the avatar menu,
+  separate from the public navigation drawer. A signed-in user's own
+  `/profile/@handle` pages and `/settings/*` reuse the same `workspace_shell.svelte`
+  as admin, with a separate menu (`personal_navigation.ts`). Only the server's
+  `isOwnProfile` result switches a profile into this layout. Other profiles retain
+  the public navigation and never display private account fields or editing controls.
+  Local follows use the current PocketBase session and accepted relationships only;
+  remote collections keep the existing federation cursor flow.
+- The `/admin` overview verifies the authenticated record and requests only
+  granted data. Show real counts, not placeholder analytics; never serialize
+  entire draft bodies, private assets or submission snapshots in overview data.
+  Menu visibility is not authorization. Each page and action still needs its own
+  PocketBase grant checks. Homepage editors are not automatically reviewers.
+- Keep the public desktop header login button 40px high. Check mobile width,
+  keyboard access, theme switching and the path back to the public site.
 - Article rendering is a pure display component shared by preview, review and
   public pages. Text and point HTML use `sanitizeHTML` immediately at the sink.
   Only permission-checked `/api/v1/operations/assets/{id}/{filename}` URLs may be
@@ -124,10 +164,40 @@ type Permissions = { canOperate: boolean; canReview: boolean };
 - Plaza/map queries always constrain public=true, including authenticated users.
   Preserve existing public/private records and URLs; do not synthesize approval
   history or mix private/shared results into the public plaza.
+- Personal settings contain profile, account, privacy (including optional automatic
+  geolocation), language/units and notifications. Web discovery is configured under
+  `/admin/settings/map`, `/admin/settings/search` and `/admin/settings/categories`.
+  Legacy `/settings/{section}` links check the site grant before redirecting.
+- Deploy the DB migration before Web. A PocketBase superuser grants access by adding
+  the verified website user ID to `site_admins.user`. There is no automatic grant
+  for any username, operator, reviewer or homepage editor. A site grant alone gives
+  no publishing powers. Neither native collection is open to website accounts.
+- `GET /site/settings` supplies public defaults and the current caller's permission.
+  `PUT /api/v1/admin/settings/{section}` checks the browser origin and forwards only
+  the current identity. Go rechecks the grant, validates one section and compares the
+  revision within the same transaction. A stale document returns 409, not an overwrite.
+  Map provider credentials are write-only and encrypted with the deployment encryption
+  key. The tile proxy falls back to the legacy server environment only if unset.
+  Custom map style/terrain URLs and a fixed map center are public; never seed from
+  personal records. Explicit map links take priority over the site view.
+- Use the same site visibility and ordering for guests and signed-in visitors.
+  Apply hidden category/subcategory filters before paging in PocketBase and
+  Meilisearch discovery, not to direct links, owner exports or administrative assets.
+  Hiding does not rewrite published records. Retain legacy personal APIs for older
+  clients. Search placement only groups supported controls, never search values.
+- Operator tools live under
+  `/admin/plugins` and `/admin/similar-trails`, not in either settings menu.
+  Both pages require the operator grant; review or homepage access alone is
+  insufficient. The previous settings URLs redirect after authorization.
+- The plugin OAuth redirect URI `/settings/plugins/oauth/callback` is registered
+  externally and checked by Go. Serve it inside the workspace, consume the state
+  there and return to `/admin/plugins` without forwarding the code. Manage only
+  the current account's connections. Do not reset hidden import preferences.
 - Legacy trail/waypoint/comment/share write endpoints are fenced by the hook and
   Go. `/dashboard`, old trail editors and export route into the authorized
-  operations flow. Hidden plugin/maintenance settings also have a server role
-  guard. Do not reinstate direct-public switches or native writes as a fallback.
+  operations flow. Similar-track comparison uses only Go's read-only
+  `maintenance-groups` suggestion for authored and editable tracks. Never expose
+  direct merges, plugin sync imports or mass category rewrites around review.
 
 ## 4. Validation & Error Matrix
 
@@ -158,7 +228,7 @@ type Permissions = { canOperate: boolean; canReview: boolean };
   remain readable when their publication endpoint returns 404.
 - Bad: a stale editor overwrites a newer version; an old review reads a newer
   draft GPX; a publication service outage is presented as missing rich content;
-  a normal user's old profile/upload link exposes a creation workflow.
+  a normal user edits an operator draft, another member's upload, or a public trail directly.
 
 ## 6. Tests Required
 

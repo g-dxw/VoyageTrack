@@ -21,7 +21,7 @@ Put pure model/util tests beside the source (`*.test.ts`) and use Vitest. Use Pl
 
 ## Localization contracts
 
-- Add application copy to both `web/src/lib/i18n/locales/en.json` and `zh.json`, including `aria-label`, tooltips and image descriptions. Chinese values must not be empty or fall back to untranslated English; preserve ICU argument names. `i18n/catalog.test.ts` checks catalog parity, ICU contracts, literal keys, and dynamic map overlay/POI keys.
+- Add application copy to `en.json`, `zh.json`, `zh-Hant.json` and `ja.json` in `web/src/lib/i18n/locales/`, including `aria-label`, tooltips and image descriptions. Supply localized values and preserve ICU argument names. `i18n/catalog.test.ts` checks catalog parity, ICU contracts, literal keys, and dynamic map overlay/POI keys.
 - Translate display labels without changing persisted identifiers: `{ text: mapStyleLabel(name, $_), value: name }`. Keep custom administrator labels and external attribution intact. Pass `$locale` to date formatting instead of the browser's default locale.
 - Use `translateValidationError(error, $_)` in form controls so known Zod messages become localized at presentation time; keep the API schema/error payload unchanged. Upload controls use `uploadErrorMessageKey` and preserve original diagnostics in the upload store.
 - `localizeAboutMarkdown(markdown, translatedDefault)` replaces only the bundled English introduction with localized `about-content`; administrator overrides, including an empty file, remain unchanged. Keep the English catalog entry synchronized with `static/md/about.md` and retain HTML sanitization.

@@ -49,6 +49,8 @@ type OperationsAsset struct {
 type OperationsPoint struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
+	Icon        string   `json:"icon,omitempty"`
+	Hidden      bool     `json:"hidden,omitempty"`
 	Lat         *float64 `json:"lat,omitempty"`
 	Lon         *float64 `json:"lon,omitempty"`
 	Distance    *float64 `json:"distance,omitempty"`
@@ -62,9 +64,17 @@ type OperationsBlock struct {
 	Point    *OperationsPoint `json:"point,omitempty"`
 }
 type OperationsDocument struct {
-	Summary      string            `json:"summary"`
-	CoverAssetID string            `json:"coverAssetId"`
-	Blocks       []OperationsBlock `json:"blocks"`
+	Summary      string             `json:"summary"`
+	CoverAssetID string             `json:"coverAssetId"`
+	Details      *OperationsDetails `json:"details,omitempty"`
+	Blocks       []OperationsBlock  `json:"blocks"`
+}
+type OperationsDetails struct {
+	Location    string   `json:"location"`
+	Difficulty  string   `json:"difficulty"`
+	Category    string   `json:"category"`
+	Subcategory string   `json:"subcategory"`
+	Tags        []string `json:"tags"`
 }
 type OperationsTrack struct {
 	Filename      string  `json:"filename"`
@@ -78,6 +88,7 @@ type OperationsTrack struct {
 }
 type OperationsDraft struct {
 	ID       string             `json:"id"`
+	Personal bool               `json:"personal,omitempty"`
 	Name     string             `json:"name"`
 	Revision int64              `json:"revision"`
 	Status   string             `json:"status"`
@@ -140,6 +151,19 @@ func opsRoute(fn func(*core.RequestEvent) error) func(*core.RequestEvent) error 
 	}
 }
 func RegisterOperationsRoutes(r *router.Router[*core.RequestEvent]) {
+	r.GET("/operations/personal-tracks", personalTrackRoute(personalTrackList))
+	r.POST("/operations/personal-tracks", personalTrackRoute(personalTrackCreate))
+	r.GET("/operations/personal-tracks/{id}/track", personalTrackRoute(personalTrackGet))
+	r.DELETE("/operations/personal-tracks/{id}", personalTrackRoute(personalTrackDelete))
+	r.POST("/operations/personal-tracks/{id}/draft", personalTrackRoute(personalTrackDraft))
+	r.GET("/operations/personal-publications", personalTrackRoute(personalPublicationList))
+	r.GET("/operations/personal-drafts/{id}", personalDraftRoute(operationsDraftGet))
+	r.PUT("/operations/personal-drafts/{id}", personalDraftRoute(operationsDraftPut))
+	r.GET("/operations/personal-drafts/{id}/track", personalDraftRoute(operationsTrackGet))
+	r.POST("/operations/personal-drafts/{id}/submit", personalDraftRoute(operationsSubmit))
+	r.POST("/operations/personal-drafts/{id}/assets", personalDraftRoute(operationsAssetPost))
+	r.PATCH("/operations/personal-drafts/{id}/assets/{assetId}", personalDraftRoute(operationsAssetPatch))
+	r.DELETE("/operations/personal-drafts/{id}/assets/{assetId}", personalDraftRoute(operationsAssetDelete))
 	r.GET("/operations/permissions", opsRoute(operationsPermissions))
 	r.GET("/operations/drafts", opsRoute(operationsDraftList))
 	r.POST("/operations/drafts", opsRoute(operationsDraftCreate))
@@ -163,6 +187,7 @@ func RegisterOperationsRoutes(r *router.Router[*core.RequestEvent]) {
 // All human content writes go through the review workflow. Trusted internal model
 // saves (federation caches, derived counters and publication) remain unaffected.
 func RegisterOperationsGuards(app core.App) {
+	app.OnRecordDelete("users").BindFunc(deleteMemberApplications)
 	collections := []string{"trails", "waypoints", "summit_logs", "comments", "trail_like", "trail_share", "trail_link_share"}
 	guard := func(e *core.RecordRequestEvent) error {
 		if !operationsWorkflowEnabled(e.App) {
@@ -226,7 +251,10 @@ func operationsPermissions(e *core.RequestEvent) error {
 	return e.JSON(200, OperationsPermissions{a, b})
 }
 func opsDecode(e *core.RequestEvent, v any) error {
-	dec := json.NewDecoder(io.LimitReader(e.Request.Body, 1048577))
+	return opsDecodeReader(e.Request.Body, v)
+}
+func opsDecodeReader(reader io.Reader, v any) error {
+	dec := json.NewDecoder(io.LimitReader(reader, 1048577))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		return opsBad()
@@ -245,8 +273,11 @@ func opsNew(app core.App, name string) (*core.Record, error) {
 	return core.NewRecord(c), nil
 }
 func opsOwn(e *core.RequestEvent, app core.App, id string) (*core.Record, error) {
-	if err := opsRequire(e, app, false); err != nil {
-		return nil, err
+	personal := e.Get(personalDraftContext) == true
+	if !personal {
+		if err := opsRequire(e, app, false); err != nil {
+			return nil, err
+		}
 	}
 	if !operationsID.MatchString(id) {
 		return nil, opsBad()
@@ -255,7 +286,7 @@ func opsOwn(e *core.RequestEvent, app core.App, id string) (*core.Record, error)
 	if err != nil {
 		return nil, err
 	}
-	if r.GetString("owner") != e.Auth.Id {
+	if r.GetString("owner") != e.Auth.Id || (personal && r.GetString("personal_track") == "") {
 		return nil, opsError(404, "operations_not_found")
 	}
 	return r, nil
@@ -302,7 +333,12 @@ func opsDraft(app core.App, r *core.Record) (OperationsDraft, error) {
 		}
 		track.Filename = r.GetString("gpx")
 	}
-	return OperationsDraft{r.Id, r.GetString("name"), int64(r.GetInt("revision")), r.GetString("status"), d, track, assets, r.GetString("trail"), r.GetString("reason"), r.GetString("created"), r.GetString("updated")}, nil
+	return OperationsDraft{
+		ID: r.Id, Personal: r.GetString("personal_track") != "", Name: r.GetString("name"),
+		Revision: int64(r.GetInt("revision")), Status: r.GetString("status"), Document: d,
+		Track: track, Assets: assets, TrailID: r.GetString("trail"), Reason: r.GetString("reason"),
+		Created: r.GetString("created"), Updated: r.GetString("updated"),
+	}, nil
 }
 func opsReview(app core.App, r *core.Record) (OperationsReview, error) {
 	var snap OperationsDraft
@@ -474,6 +510,8 @@ func operationsDraftCreate(e *core.RequestEvent) error {
 				return err
 			}
 			body.Name = source.GetString("name")
+			doc.Details = &OperationsDetails{Location: source.GetString("location"), Difficulty: source.GetString("difficulty"),
+				Category: source.GetString("category"), Subcategory: source.GetString("subcategory"), Tags: append([]string{}, source.GetStringSlice("tags")...)}
 			safe := util.SanitizeHTMLText(source.GetString("description"))
 			doc.Summary = strings.TrimSpace(html.UnescapeString(bluemonday.StrictPolicy().Sanitize(safe)))
 			if utf8.RuneCountInString(doc.Summary) > 4000 {
@@ -624,6 +662,41 @@ func opsChange(e *core.RequestEvent, revision *int64, change func(core.App, *cor
 	return e.JSON(200, result)
 }
 func opsValidateDocument(app core.App, draft *core.Record, doc *OperationsDocument) error {
+	if details := doc.Details; details != nil {
+		details.Location = strings.TrimSpace(details.Location)
+		if utf8.RuneCountInString(details.Location) > 255 || len(details.Tags) > 30 {
+			return opsBad()
+		}
+		switch details.Difficulty {
+		case "", "easy", "moderate", "difficult":
+		default:
+			return opsBad()
+		}
+		if details.Category != "" {
+			if _, err := app.FindRecordById("categories", details.Category); err != nil {
+				return opsBad()
+			}
+		}
+		if details.Subcategory != "" {
+			sub, err := app.FindRecordById("subcategories", details.Subcategory)
+			if err != nil || details.Category == "" || sub.GetString("category") != details.Category {
+				return opsBad()
+			}
+		}
+		tags := []string{}
+		seen := map[string]bool{}
+		for _, tag := range details.Tags {
+			tag = strings.TrimSpace(tag)
+			if utf8.RuneCountInString(tag) > 64 {
+				return opsBad()
+			}
+			if tag != "" && !seen[tag] {
+				tags = append(tags, tag)
+				seen[tag] = true
+			}
+		}
+		details.Tags = tags
+	}
 	doc.Summary = strings.TrimSpace(doc.Summary)
 	if utf8.RuneCountInString(doc.Summary) > 4000 || len(doc.Blocks) > 100 {
 		return opsBad()
@@ -658,6 +731,11 @@ func opsValidateDocument(app core.App, draft *core.Record, doc *OperationsDocume
 				return opsBad()
 			}
 			b.Point.Description = util.SanitizeHTMLText(b.Point.Description)
+			switch b.Point.Icon {
+			case "", "location-dot", "camera", "droplet", "signs-post", "triangle-exclamation", "mug-hot", "square-parking", "campground", "flag":
+			default:
+				return opsBad()
+			}
 			if b.Point.Lat != nil && (!opsFinite(*b.Point.Lat) || *b.Point.Lat < -90 || *b.Point.Lat > 90) {
 				return opsBad()
 			}
@@ -713,7 +791,23 @@ func operationsDraftPut(e *core.RequestEvent) error {
 		Name     string             `json:"name"`
 		Document OperationsDocument `json:"document"`
 	}
-	if err := opsDecode(e, &body); err != nil {
+	// When the route was edited, commit the new geometry and its article in one
+	// guarded revision. The member's original upload is never a mutation target.
+	var geometry []byte
+	if strings.HasPrefix(e.Request.Header.Get("Content-Type"), "multipart/form-data") {
+		_, data, err := opsUploadedFile(e)
+		if err != nil {
+			return err
+		}
+		payload := e.Request.MultipartForm.Value["changes"]
+		if len(payload) != 1 || len(payload[0]) > 1048576 || len(e.Request.MultipartForm.Value) != 1 || len(e.Request.MultipartForm.File) != 1 || len(data) == 0 {
+			return opsBad()
+		}
+		if err := opsDecodeReader(strings.NewReader(payload[0]), &body); err != nil {
+			return err
+		}
+		geometry = data
+	} else if err := opsDecode(e, &body); err != nil {
 		return err
 	}
 	body.Name = strings.TrimSpace(body.Name)
@@ -723,6 +817,21 @@ func operationsDraftPut(e *core.RequestEvent) error {
 	return opsChange(e, body.Revision, func(app core.App, r *core.Record) error {
 		if err := opsValidateDocument(app, r, &body.Document); err != nil {
 			return err
+		}
+		if geometry != nil {
+			track, _, err := opsParseTrack(geometry)
+			if err != nil {
+				return err
+			}
+			if track.Distance <= 0 {
+				return opsBad()
+			}
+			file, err := filesystem.NewFileFromBytes(geometry, "route.gpx")
+			if err != nil {
+				return err
+			}
+			r.Set("gpx", file)
+			r.Set("track", track)
 		}
 		r.Set("name", body.Name)
 		r.Set("document", body.Document)
@@ -790,31 +899,38 @@ func opsParseTrack(data []byte) (*OperationsTrack, []OperationsBlock, error) {
 	}
 	return track, blocks, nil
 }
-func opsUploaded(e *core.RequestEvent) (*filesystem.File, []byte, *int64, error) {
+func opsUploadedFile(e *core.RequestEvent) (*filesystem.File, []byte, error) {
 	files, err := e.FindUploadedFiles("file")
 	if err != nil || len(files) != 1 {
-		return nil, nil, nil, opsBad()
+		return nil, nil, opsBad()
 	}
 	if files[0].Size > operationsFileLimit {
-		return nil, nil, nil, opsError(400, "operations_file_too_large")
+		return nil, nil, opsError(400, "operations_file_too_large")
 	}
 	r, err := files[0].Reader.Open()
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 	defer r.Close()
 	data, err := io.ReadAll(io.LimitReader(r, operationsFileLimit+1))
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 	if len(data) > operationsFileLimit {
-		return nil, nil, nil, opsError(400, "operations_file_too_large")
+		return nil, nil, opsError(400, "operations_file_too_large")
+	}
+	return files[0], data, nil
+}
+func opsUploaded(e *core.RequestEvent) (*filesystem.File, []byte, *int64, error) {
+	file, data, err := opsUploadedFile(e)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	revision, err := strconv.ParseInt(e.Request.FormValue("revision"), 10, 64)
 	if err != nil {
 		return nil, nil, nil, opsBad()
 	}
-	return files[0], data, &revision, nil
+	return file, data, &revision, nil
 }
 func operationsTrackPost(e *core.RequestEvent) error {
 	file, data, revision, err := opsUploaded(e)
@@ -830,6 +946,9 @@ func operationsTrackPost(e *core.RequestEvent) error {
 		return err
 	}
 	return opsChange(e, revision, func(app core.App, r *core.Record) error {
+		if r.GetString("personal_track") != "" {
+			return opsError(403, "operations_permission_required")
+		}
 		firstUpload := r.GetString("gpx") == ""
 		r.Set("gpx", gpxFile)
 		r.Set("track", track)

@@ -32,5 +32,6 @@ function pagination(event: RequestEvent) {
 }
 export const loadOperationsDraftList = (event: RequestEvent) => read(event, `drafts${pagination(event)}`, DraftListSchema);
 export const loadOperationsDraft = (event: RequestEvent, draftId: string) => read(event, `drafts/${encodeURIComponent(draftId)}`, DraftSchema);
+export const loadPersonalDraft = (event: RequestEvent, draftId: string) => read(event, `personal-drafts/${encodeURIComponent(draftId)}`, DraftSchema);
 export const loadOperationsReviewList = (event: RequestEvent) => read(event, `reviews${pagination(event)}`, ReviewListSchema);
 export const loadOperationsReview = (event: RequestEvent, reviewId: string) => read(event, `reviews/${encodeURIComponent(reviewId)}`, ReviewSchema);

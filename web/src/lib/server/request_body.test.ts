@@ -85,6 +85,22 @@ describe("request body limits", () => {
         expect((await limitRequestBodies({ event: event(request), resolve })).status).toBe(200);
     });
 
+    it.each(["personal-tracks", "personal-drafts/draft0000000001/assets"])("applies the multipart limit to %s", async (path) => {
+        const url = `https://local.example/api/v1/operations/${path}`;
+        const form = new FormData();
+        form.set("file", new Blob([new Uint8Array(REQUEST_BODY_LIMIT + 1)]), "trip.gpx");
+        const resolve = vi.fn(async (input: RequestEvent) => {
+            const file = (await input.request.formData()).get("file") as File;
+            expect(file.size).toBe(REQUEST_BODY_LIMIT + 1);
+            return new Response("accepted");
+        });
+        const request = new Request(url, { method: "POST", body: form });
+        expect((await limitRequestBodies({ event: event(request), resolve })).status).toBe(200);
+        const oversized = new Request(url, { method: "POST", body: form, headers: { "content-length": String(21 * 1024 * 1024 + 1) } });
+        expect((await limitRequestBodies({ event: event(oversized), resolve })).status).toBe(413);
+        expect(resolve).toHaveBeenCalledOnce();
+    });
+
     it("leaves multipart uploads unread until resolution", async () => {
         const { request, remaining } = streamedRequest("/api/v1/trail/form", UPLOAD_BODY_LIMIT, { "content-type": "multipart/form-data; boundary=test", "content-length": String(UPLOAD_BODY_LIMIT) });
         const put = new Request(request, { method: "PUT" });

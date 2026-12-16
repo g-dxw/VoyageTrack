@@ -1,16 +1,7 @@
-import type { UserCategoryPreference } from "#lib/models/category_preference.ts";
-import type { UserSubcategoryPreference } from "#lib/models/subcategory_preference.ts";
-import { Collection } from "#lib/util/api_util.ts";
+import { readSiteSettings } from "./site_settings.ts";
 import type { RequestEvent } from "@sveltejs/kit";
 
 type MeiliFilter = string | string[] | undefined;
-
-type TrailPreferenceCache = {
-    categories?: Promise<UserCategoryPreference[]>;
-    subcategories?: Promise<UserSubcategoryPreference[]>;
-};
-
-const preferenceCache = new WeakMap<RequestEvent, TrailPreferenceCache>();
 
 function quotedList(ids: string[]) {
     return `[${ids.map((id) => `'${id}'`).join(", ")}]`;
@@ -34,65 +25,11 @@ function isIdOnlyDetailQuery(parts: string[]) {
     return parts.length > 0 && parts.every((part) => /\bid\s+IN\b/i.test(part));
 }
 
-async function userCategoryPreferences(event: RequestEvent) {
-    if (!event.locals.user) {
-        return [];
-    }
-
-    const cache = cachedTrailPreferences(event);
-    cache.categories ??= event.locals.pb
-        .collection(Collection.user_category_preferences)
-        .getFullList<UserCategoryPreference>({
-            filter: event.locals.pb.filter("user = {:user}", {
-                user: event.locals.user.id,
-            }),
-            requestKey: null,
-        });
-
-    return cache.categories;
-}
-
-async function userSubcategoryPreferences(event: RequestEvent) {
-    if (!event.locals.user) {
-        return [];
-    }
-
-    const cache = cachedTrailPreferences(event);
-    cache.subcategories ??= event.locals.pb
-        .collection(Collection.user_subcategory_preferences)
-        .getFullList<UserSubcategoryPreference>({
-            filter: event.locals.pb.filter("user = {:user}", {
-                user: event.locals.user.id,
-            }),
-            requestKey: null,
-        });
-
-    return cache.subcategories;
-}
-
-function cachedTrailPreferences(event: RequestEvent) {
-    let cache = preferenceCache.get(event);
-    if (!cache) {
-        cache = {};
-        preferenceCache.set(event, cache);
-    }
-
-    return cache;
-}
-
 async function trailPreferenceExclusions(event: RequestEvent) {
-    const [preferences, subcategoryPreferences] = await Promise.all([
-        userCategoryPreferences(event),
-        userSubcategoryPreferences(event),
-    ]);
-
+    const { categories, subcategories } = (await readSiteSettings(event.locals)).categories;
     return {
-        hiddenCategoryIds: preferences
-            .filter((preference) => preference.visible === false)
-            .map((preference) => preference.category),
-        hiddenSubcategoryIds: subcategoryPreferences
-            .filter((preference) => preference.visible === false)
-            .map((preference) => preference.subcategory),
+        hiddenCategoryIds: categories.filter(item => !item.visible).map(item => item.id),
+        hiddenSubcategoryIds: subcategories.filter(item => !item.visible).map(item => item.id),
     };
 }
 
@@ -101,7 +38,7 @@ export async function withTrailPreferenceMeiliFilter(
     filter: MeiliFilter,
 ): Promise<MeiliFilter> {
     const parts = meiliFilterParts(filter);
-    if (!event.locals.user || isIdOnlyDetailQuery(parts)) {
+    if (isIdOnlyDetailQuery(parts)) {
         return parts.length ? parts : undefined;
     }
 
@@ -136,14 +73,11 @@ export async function withTrailPreferencePocketBaseFilter(
     event: RequestEvent,
     filter?: string,
 ) {
-    if (!event.locals.user) {
-        return filter;
-    }
-
     const { hiddenCategoryIds, hiddenSubcategoryIds } =
         await trailPreferenceExclusions(event);
 
-    const parts = filter?.trim() ? [filter] : [];
+    if (!hiddenCategoryIds.length && !hiddenSubcategoryIds.length) return filter;
+    const parts = filter?.trim() ? [`(${filter})`] : [];
     if (hiddenCategoryIds.length) {
         parts.push(
             `(category = "" || (${pbNotEqualsAll("category", hiddenCategoryIds)}))`,

@@ -1,4 +1,11 @@
 <script lang="ts">
+    import * as Avatar from "#lib/components/ui/avatar/index.ts";
+    import * as Card from "#lib/components/ui/card/index.ts";
+    import * as Empty from "#lib/components/ui/empty/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import Users from "@lucide/svelte/icons/users-round";
+    import ChevronRight from "@lucide/svelte/icons/chevron-right";
+    import Loader from "@lucide/svelte/icons/loader-circle";
     import { page } from "$app/state";
     import { profile_follows_index } from "#lib/stores/profile_store.ts";
     import { show_toast } from "#lib/stores/toast_store.svelte.ts";
@@ -29,20 +36,15 @@
         return pagination.page < pagination.totalPages;
     }
 
-    async function onListScroll(e: Event) {
-        if (
-            window.innerHeight + window.scrollY >=
-                0.8 * document.body.offsetHeight &&
-            hasMore() &&
-            !loading
-        ) {
-            loading = true;
+    async function onListScroll() {
+        if (window.innerHeight + window.scrollY >= 0.8 * document.body.offsetHeight && hasMore() && !loading) {
             await loadNextPage();
-            loading = false;
         }
     }
 
     async function loadNextPage() {
+        if (loading || !hasMore()) return;
+        loading = true;
         const nextPage = pagination.page + 1;
         // Navigating to another list replaces `follows`; a response for the
         // old one must not overwrite it or its cursor
@@ -53,7 +55,7 @@
                 page.params.type as "followers" | "following",
                 nextPage,
                 fetch,
-                list.next || undefined,
+                list.next || undefined
             );
             if (follows !== list) {
                 return;
@@ -72,45 +74,55 @@
                     type: "error",
                 });
             }
+        } finally {
+            loading = false;
         }
     }
 </script>
 
 <svelte:window onscroll={onListScroll} />
 
-<div style="min-height: 70vh">
-    <h1 class="text-3xl font-semibold mb-4">{$_(page.params.type!)}</h1>
-    <ul class="space-y-4">
-        {#each follows.items as follow}
-            <a
-                href="/profile/@{follow.preferred_username}{follow.is_local
-                    ? ''
-                    : '@' + follow.domain}"
-            >
-                <li
-                    class="flex items-center gap-x-4 hover:bg-menu-item-background-hover p-2"
-                >
-                    <img
-                        class="rounded-full w-10 aspect-square overflow-hidden"
-                        src={follow.icon ||
-                            `https://api.dicebear.com/7.x/initials/svg?seed=${follow.preferred_username}&backgroundType=gradientLinear`}
-                        alt={$_("avatar")}
-                    />
-                    <div>
-                        <p class="text-lg font-medium">
-                            {follow.username}
-                        </p>
-                        <p class="text-sm text-gray-500 break-all">
-                            @{follow.preferred_username}@{follow.domain}
-                        </p>
-                    </div>
+<Card.Root class="gap-0 py-0">
+    {#if !data.isOwnProfile}<Card.Header class="border-b border-border pt-4">
+            <h2 class="text-base font-semibold">{$_(page.params.type!)}</h2>
+        </Card.Header>{/if}
+    {#if follows.items.length}
+        <ul class="divide-y divide-border">
+            {#each follows.items as follow}
+                {@const handle = `@${follow.preferred_username}${follow.is_local ? "" : `@${follow.domain}`}`}
+                <li>
+                    <a
+                        href={`/profile/${handle}`}
+                        class="flex items-center gap-3 p-4 hover:bg-muted focus-visible:outline-primary"
+                    >
+                        <Avatar.Root size="lg">
+                            {#if follow.icon}<Avatar.Image src={follow.icon} alt={$_("avatar")} />{/if}
+                            <Avatar.Fallback class="bg-accent text-accent-foreground">
+                                {follow.preferred_username.slice(0, 2).toUpperCase()}
+                            </Avatar.Fallback>
+                        </Avatar.Root>
+                        <div class="min-w-0 flex-1 wrap-anywhere">
+                            <p class="font-semibold">{follow.username}</p>
+                            <p class="text-sm text-muted-foreground">{handle}</p>
+                        </div>
+                        <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+                    </a>
                 </li>
-            </a>
-        {/each}
-    </ul>
-    {#if loading}
-        <div class="flex items-center justify-center mt-6">
-            <div class="aspect-square spinner"></div>
-        </div>
+            {/each}
+        </ul>
+    {:else}
+        <Empty.Root class="min-h-64">
+            <Empty.Header>
+                <Empty.Media variant="icon"><Users /></Empty.Media>
+                <Empty.Description>{$_(`personal-empty-${page.params.type}`)}</Empty.Description>
+            </Empty.Header>
+        </Empty.Root>
     {/if}
-</div>
+    {#if hasMore()}
+        <Card.Footer class="justify-center">
+            <Button variant="outline" onclick={loadNextPage} disabled={loading}>
+                {#if loading}<Loader class="animate-spin" />{/if}{$_("personal-more")}
+            </Button>
+        </Card.Footer>
+    {/if}
+</Card.Root>

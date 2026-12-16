@@ -1,5 +1,6 @@
 import type { ArticleDocument, Point } from "#lib/models/operations.ts";
 import type { Waypoint } from "#lib/models/waypoint.ts";
+import { parseGpxNumber } from "#lib/models/gpx/number.ts";
 import type GPX from "#lib/models/gpx/gpx.ts";
 import { Trail } from "#lib/models/trail.ts";
 
@@ -8,6 +9,10 @@ export function mapPreviewTrail(gpx: GPX): Trail {
     const trail = new Trail("",{id:"snapshot-preview",public:false});
     trail.expand = {gpx};
     return trail;
+}
+// Hand-drawn GPX has no altitude samples. Do not render a fictitious sea-level profile.
+export function hasElevation(gpx: GPX) {
+    return !!gpx.trk?.some(track => track.trkseg?.some(segment => segment.trkpt?.some(point => parseGpxNumber(point.ele) != null)));
 }
 export function mapPreviewWaypoints(gpx: GPX) {
     return (gpx.wpt || []).flatMap((point,index) => {
@@ -24,10 +29,11 @@ export function articlePoints(document: ArticleDocument) {
         if (block.type !== "waypoint" || !block.point) continue;
         const point = block.point;
         points.push(point);
-        if (point.lat === undefined || point.lon === undefined) continue;
+        if (point.hidden || point.lat === undefined || point.lon === undefined) continue;
         waypoints.push({
             id: `article-point-${block.id}`, name: point.name, description: point.description,
             lat: point.lat, lon: point.lon, distance_from_start: point.distance,
+            ...(point.icon ? { icon: point.icon } : {}),
             photos: [], author: "",
         });
     }

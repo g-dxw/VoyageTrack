@@ -1,0 +1,54 @@
+@import "tw-animate-css";
+
+/* The existing RGB tokens and shadcn's semantic palette share one theme,
+   including sheets, tooltips and menus portalled to the document body. */
+@theme inline {
+    --color-foreground: rgb(var(--content));
+    --color-card: rgb(var(--background));
+    --color-card-foreground: rgb(var(--content));
+    --color-popover: rgb(var(--menu-background));
+    --color-popover-foreground: rgb(var(--content));
+    --color-primary-foreground: #271307;
+    --color-secondary: var(--brand-soft);
+    --color-secondary-foreground: var(--brand-ink);
+    --color-muted: rgb(var(--input-background));
+    --color-muted-foreground: var(--muted-text);
+    --color-accent: var(--brand-soft);
+    --color-accent-foreground: var(--brand-ink);
+    --color-destructive: var(--danger-text);
+    --color-border: rgb(var(--separator));
+    --color-input: rgb(var(--input-border));
+    --color-ring: rgb(var(--primary));
+    --color-sidebar: rgb(var(--background));
+    --color-sidebar-foreground: rgb(var(--content));
+    --color-sidebar-primary: rgb(var(--primary));
+    --color-sidebar-primary-foreground: var(--color-primary-foreground);
+    --color-sidebar-accent: var(--brand-soft);
+    --color-sidebar-accent-foreground: var(--brand-ink);
+    --color-sidebar-border: rgb(var(--separator));
+    --color-sidebar-ring: rgb(var(--primary));
+    --color-workspace: var(--workspace-bg);
+}
+
+/* Keep the native file picker and all interactive targets usable on touch. */
+:where([data-slot="input"]:not(.sr-only), [data-slot="native-select"], [data-slot="button"], [data-slot="dialog-trigger"], [data-slot="alert-dialog-cancel"], [data-slot="alert-dialog-action"]) {
+    min-height: 2.25rem;
+}
+@media (width < 48rem) {
+    :where([data-slot="input"]:not(.sr-only), [data-slot="native-select"], [data-slot="button"], [data-slot="dialog-trigger"], [data-slot="alert-dialog-cancel"], [data-slot="alert-dialog-action"], [data-slot="sidebar-menu-button"], [data-slot="sidebar-trigger"], [data-slot="dropdown-menu-item"]) {
+        min-height: 2.75rem;
+    }
+    :where([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"]) { font-size: 1rem; }
+}
+
+/* Bits UI exposes these states via data-state and data-orientation. */
+@custom-variant data-open (&:where([data-state="open"], [data-open]));
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]));
+@custom-variant data-checked (&:where([data-state="checked"], [data-checked]));
+@custom-variant data-unchecked (&:where([data-state="unchecked"], [data-unchecked]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"], [data-vertical]));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"], [data-horizontal]));
+
+@layer base {
+    :where([data-slot]) { border-color: rgb(var(--separator)); }
+}

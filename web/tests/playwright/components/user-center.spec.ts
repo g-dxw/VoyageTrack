@@ -36,7 +36,8 @@ for (const mobile of [false, true]) {
             await expect(page.locator('a[href="/operations"], a[href="/dashboard"], a[href="/trail/edit/new"]')).toHaveCount(0);
             if (mobile) await page.getByRole("button", { name: "展开或收起导航", exact: true }).click();
             else await page.getByRole("button", { name: "打开用户菜单", exact: true }).click();
-            await expect(page.locator('a[href="/operations"]')).toHaveCount(0);
+            await expect(page.locator('a[href="/operations"], a[href="/admin"]')).toHaveCount(0);
+            expect((await context.request.get("/admin")).status()).toBe(403);
             if (mobile) await page.getByRole("button", { name: "关闭", exact: true }).click();
             expect((await context.request.get("/operations")).status()).toBe(403);
             expect((await context.request.put("/api/v1/trail", { data: { name: "forbidden", public: true } })).status()).toBe(403);
@@ -65,16 +66,24 @@ for (const mobile of [false, true]) {
             await fixtureLogin(page, owner);
             await expect(page.locator(".hero h1")).toHaveText(heading!);
             await expect(page.locator("body")).not.toContainText(names[0]);
-            if (mobile) {
-                await page.getByRole("button", { name: "展开或收起导航", exact: true }).click();
-                await page.getByRole("navigation", { name: "主导航", exact: true }).getByRole("link", { name: "运营工作台", exact: true }).click();
-            } else await page.locator('[data-app-header] a[href="/operations"]').click();
+            await page.getByRole("button", { name: "打开用户菜单", exact: true }).click();
+            await page.getByRole("menuitem", { name: "进入管理后台", exact: true }).click();
+            await expect(page).toHaveURL(new URL("/admin", baseURL).href);
+            await expect(page.locator("[data-app-header], footer.platform-footer")).toHaveCount(0);
+            await expect(page.getByRole("heading", { name: "工作台", level: 1 })).toBeVisible();
+            if (mobile) await page.getByRole("button", { name: "展开或收起导航", exact: true }).click();
+            const adminNav = page.getByRole("navigation", { name: "管理导航", exact: true });
+            await expect(adminNav.locator('a[href^="/admin/"]')).toHaveCount(2);
+            await expect(adminNav.getByRole("link", { name: "插件管理" })).toHaveAttribute("href", "/admin/plugins");
+            await expect(adminNav.getByRole("link", { name: "相似轨迹排查" })).toHaveAttribute("href", "/admin/similar-trails");
+            await expect(adminNav.locator('a[href="/admin/reviews"], a[href="/admin/resources"], a[href="/admin/featured"]')).toHaveCount(0);
+            await adminNav.getByRole("link", { name: "轨迹管理", exact: true }).click();
             await expect(page).toHaveURL(new URL("/operations", baseURL).href);
             const cards = page.getByTestId("operations-draft-list").locator("article");
             await expect(cards).toHaveCount(20);
             await expect(page.locator("body")).not.toContainText(excluded);
             const first = await cards.locator("h2").allTextContents();
-            await page.getByRole("navigation", { name: "分页导航", exact: true }).getByRole("link", { name: "下一页", exact: true }).click();
+            await page.getByRole("navigation", { name: "分页导航", exact: true }).getByRole("button", { name: "下一页", exact: true }).click();
             await expect(page).toHaveURL(/\/operations\?page=2$/);
             await expect(cards).toHaveCount(1);
             const second = await cards.locator("h2").allTextContents();
@@ -90,6 +99,7 @@ for (const mobile of [false, true]) {
             for (const name of historical) await expect(page.getByText(name, { exact: true })).toBeVisible();
             await expect(page.locator("body")).not.toContainText(excluded);
             await page.goto("/operations");
+            await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
             expect(feedRequests).toEqual([]);
             if (!mobile) {
@@ -105,7 +115,22 @@ for (const mobile of [false, true]) {
                     return (levels[0]+.05)/(levels[1]+.05);
                 });
                 expect(contrast).toBeGreaterThanOrEqual(4.5);
+                const toggle = page.getByRole("button", { name: "展开或收起导航", exact: true });
+                const sidebar = page.locator('[data-slot="sidebar"]');
+                await toggle.click();
+                await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+                await page.reload();
+                await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+                await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+                await toggle.click();
+                await expect(sidebar).toHaveAttribute("data-state", "expanded");
+                await page.getByRole("link", { name: "返回前台", exact: true }).click();
+                await expect(page.locator("[data-app-header]")).toBeVisible();
+                await expect(page.getByTestId("workspace")).toHaveCount(0);
             }
-        } finally { await page.goto("about:blank"); await fixtureCleanup(admin, users); }
+        } finally {
+            if (!page.isClosed()) await page.goto("about:blank");
+            await fixtureCleanup(admin, users);
+        }
     });
 }

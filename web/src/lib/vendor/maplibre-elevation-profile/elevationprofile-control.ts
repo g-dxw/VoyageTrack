@@ -204,7 +204,7 @@ export class ElevationProfileControl implements IControl {
         }
         const chart = this.elevationProfileChart.chart
         const point = this.elevationProfileChart.getChartCoordinatesFromPosition(lat, lon)
-        if (point == null) {
+        if (point == null || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) {
             return;
         }
         const rectangle = chart.canvas.getBoundingClientRect();

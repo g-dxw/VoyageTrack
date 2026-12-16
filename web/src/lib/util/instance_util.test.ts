@@ -14,6 +14,12 @@ describe("instanceText", () => {
         expect(instanceText(instance, "headline", null)).toBe("Hello");
     });
 
+    it("prefers Traditional Chinese copy and falls back per field", () => {
+        const translations = { zh: { headline: "路线", intro: "你好" }, "zh-Hant": { headline: "路線", intro: " " } };
+        expect(instanceText({ translations }, "headline", "zh-Hant")).toBe("路線");
+        expect(instanceText({ translations }, "intro", "zh-Hant")).toBe("你好");
+    });
+
     it("treats blank, missing and malformed texts as unset", () => {
         expect(instanceText(instance, "intro", "de")).toBe("");
         expect(instanceText(undefined, "intro", "de")).toBe("");

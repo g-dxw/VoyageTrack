@@ -2299,10 +2299,10 @@
     >
 </svelte:head>
 
-<main class="grid grid-cols-1 md:grid-cols-[400px_1fr]">
+<main class="grid grid-cols-1 @3xl/public:grid-cols-[400px_1fr]">
     <form
         id="trail-form"
-        class="overflow-y-auto overflow-x-hidden flex flex-col gap-3 px-4 md:px-5 order-1 md:order-0 mt-4 md:mt-0"
+        class="overflow-y-auto overflow-x-hidden flex flex-col gap-3 px-4 md:px-5 order-1 @3xl/public:order-0 mt-4 @3xl/public:mt-0"
         use:form
     >
         <Search
@@ -2760,7 +2760,7 @@
     #trail-map {
         height: calc(50vh);
     }
-    @media only screen and (min-width: 768px) {
+    @container public (width >= 48rem) {
         #trail-map,
         form {
             height: calc(100dvh - var(--app-header-height) - 12px);

@@ -7,7 +7,7 @@
     import { _ } from "svelte-i18n";
     import { onDestroy } from "svelte";
     import { isLoadedMapTile } from "./map_readiness";
-    import { mapPreviewTrail, mapPreviewWaypoints } from "./map_preview";
+    import { hasElevation, mapPreviewTrail, mapPreviewWaypoints } from "./map_preview";
     let {trails = [],gpx,waypoints,showElevation = true,showTerrain = false,showSandboxControl = false,showStyleSwitcher = true,showFullscreen = true,mapOptions,activeTrail = 0}: {trails?:Trail[];gpx?:GPX;waypoints?:Waypoint[];showElevation?:boolean;showTerrain?:boolean;showSandboxControl?:boolean;showStyleSwitcher?:boolean;showFullscreen?:boolean;mapOptions?:Partial<MapOptions>;activeTrail?:number|null} = $props();
     const renderedTrails = $derived(gpx ? [mapPreviewTrail(gpx)] : trails);
     // An explicit empty list means the author removed every waypoint.
@@ -43,7 +43,7 @@
     onDestroy(() => detachMap?.());
 </script>
 <div class="relative h-full min-h-0 w-full overflow-hidden" aria-label={$_("publishing-map-preview")} data-testid="readonly-map-frame" data-map-state={mapStatus} aria-busy={mapStatus === "loading"}>
-    {#key attempt}<MapWithElevationMaplibre trails={renderedTrails} waypoints={renderedWaypoints} {showElevation} {showTerrain} {showSandboxControl} {showStyleSwitcher} {showFullscreen} {mapOptions} {activeTrail} showInfoPopup={false} fitBounds="instant" onmapcreated={observeMap} onmaperror={() => mapError = true} />{/key}
+    {#key attempt}<MapWithElevationMaplibre trails={renderedTrails} waypoints={renderedWaypoints} showElevation={showElevation && (!gpx || hasElevation(gpx))} {showTerrain} {showSandboxControl} {showStyleSwitcher} {showFullscreen} {mapOptions} {activeTrail} showInfoPopup={false} fitBounds="instant" onmapcreated={observeMap} onmaperror={() => mapError = true} />{/key}
     {#if mapStatus === "loading"}<div class="pointer-events-none absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-lg border border-input-border bg-background px-3 py-2 text-sm shadow-sm" role="status"><i class="fa fa-spinner animate-spin motion-reduce:animate-none" aria-hidden="true"></i>{$_("publishing-map-loading")}</div>
     {:else if mapStatus === "error"}<div class="absolute inset-x-3 top-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-input-border bg-background p-3 text-sm shadow-sm" role="status"><p>{$_("publishing-map-load-notice")}</p><button class="btn-secondary min-h-11 shrink-0" onclick={retry}>{$_("publishing-retry-map")}</button></div>{/if}
 </div>

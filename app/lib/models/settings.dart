@@ -107,6 +107,12 @@ abstract class Settings with _$Settings {
   const factory Settings({
     String? id,
     String? unit,
+    // Web may support more locales. Leave those preferences alone when
+    // saving unrelated settings from this app.
+    @JsonKey(
+      unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+      includeIfNull: false,
+    )
     Language? language,
     String? bio,
     SettingsLocation? location,

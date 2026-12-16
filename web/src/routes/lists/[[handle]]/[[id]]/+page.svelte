@@ -101,14 +101,11 @@
 
     function resizeLayout() {
         if (!resultsElement) return;
-        if (!window.matchMedia("(width >= 768px)").matches) {
-            resultsElement.style.height = "";
-            return;
-        }
         const viewport = window.visualViewport;
         const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
         const lockedScroll = document.body.style.position === "fixed" ? -parseFloat(document.body.style.top || "0") : window.scrollY;
-        resultsElement.style.height = `${Math.max(280, bottom - (resultsElement.getBoundingClientRect().top + lockedScroll) - 12)}px`;
+        const available = bottom - (resultsElement.getBoundingClientRect().top + lockedScroll) - 12;
+        resultsElement.style.setProperty("--results-height", `${available}px`);
     }
 
     async function handleDropdownClick(item: DropdownItem) {
@@ -248,7 +245,7 @@
 <main class="lists-layout grid grid-cols-1 items-start gap-3 max-w-7xl" class:full-width={listsFullWidth}>
     <ListSearchBar bind:filter wide={listsFullWidth} onwidthtoggle={toggleWidth} onapply={() => updateFilter()} />
     <div class="list-results" aria-busy={!selectedList && !selectedTrail && (loading || refreshing)} bind:this={resultsElement}>
-        <div class="list-list order-1 md:order-none" class:selected-list={Boolean(selectedList)}>
+        <div class="list-list order-1 @3xl/public:order-none" class:selected-list={Boolean(selectedList)}>
             <div
                 id="list-container"
                 class="overflow-y-auto overflow-x-clip"
@@ -336,8 +333,8 @@
     .list-card-results { display: flex; flex-direction: column; gap: 1rem; padding-right: .25rem; }
     .list-list-item { border: 1px solid rgba(var(--input-border)); border-radius: 1rem; overflow: hidden; }
     #trail-map { border: 1px solid rgba(var(--input-border)); border-radius: .9rem; height: 20rem; min-height: 0; min-width: 0; overflow: hidden; }
-    @media (width >= 768px) {
-        .list-results { grid-template-columns: clamp(360px, 32vw, 440px) minmax(0, 1fr); height: calc(100dvh - 225px); min-height: 280px; }
+    @container public (width >= 48rem) {
+        .list-results { grid-template-columns: clamp(340px, 35%, 440px) minmax(0, 1fr); height: var(--results-height, calc(100dvh - 225px)); min-height: 280px; }
         #trail-map { height: 100%; }
     }
     @media (max-width: 639px) {

@@ -1,125 +1,86 @@
 <script lang="ts">
-    import { page } from "$app/state";
-    import Toggle from "#lib/components/base/toggle.svelte";
+    import { _ } from "svelte-i18n";
+    import * as Card from "#lib/components/ui/card/index.ts";
+    import * as Table from "#lib/components/ui/table/index.ts";
+    import { Switch } from "#lib/components/ui/switch/index.ts";
     import { NotificationType } from "#lib/models/notification.ts";
     import type { Settings } from "#lib/models/settings.ts";
     import { settings_update } from "#lib/stores/settings_store.ts";
-    import { _ } from "svelte-i18n";
+    import { show_toast } from "#lib/stores/toast_store.svelte.ts";
+    import type { PageProps } from "./$types";
 
-    const s =  (page.data.settings as Settings)?.notifications
-
-    const notifications = $state({
-        list_share: {
-            web:  s?.list_share?.web ?? true,
-            email: s?.list_share?.email ?? true,
-        },
-        trail_share: {
-            web: s?.trail_share?.web ?? true,
-            email: s?.trail_share?.email ?? true,
-        },
-        trail_like: {
-            web: s?.trail_like?.web ?? true,
-            email: s?.trail_like?.email ?? true,
-        },
-        new_follower: {
-            web: s?.new_follower?.web ?? true,
-            email: s?.new_follower?.email ?? true,
-        },
-        trail_comment: {
-            web: s?.trail_comment?.web ?? true,
-            email: s?.trail_comment?.email ?? true,
-        },
-        summit_log_create: {
-            web: s?.summit_log_create?.web ?? true,
-            email: s?.summit_log_create?.email ?? true,
-        },
-        trail_mention: {
-            web: s?.trail_mention?.web ?? true,
-            email: s?.trail_mention?.email ?? true,
-        },
-        comment_mention: {
-            web: s?.comment_mention?.web ?? true,
-            email: s?.comment_mention?.email ?? true,
-        },
-        summit_log_mention: {
-            web: s?.summit_log_mention?.web ?? true,
-            email: s?.summit_log_mention?.email ?? true,
-        },
+    let { data }: PageProps = $props();
+    const types = [
+        NotificationType.trailComment,
+        NotificationType.newFollower,
+        NotificationType.trailShare,
+        NotificationType.trailLike,
+        NotificationType.listShare,
+        NotificationType.summitLogCreate,
+        NotificationType.trailMention,
+        NotificationType.commentMention,
+        NotificationType.summitLogMention,
+    ];
+    const channels = [
+        { key: "web", label: "notification-web" },
+        { key: "email", label: "email" },
+    ] as const;
+    let saving = $state(false);
+    let notifications = $derived.by(() => {
+        const values = {} as NonNullable<Settings["notifications"]>;
+        for (const key of types) {
+            const saved = data.settings?.notifications?.[key];
+            values[key] = { web: saved?.web ?? true, email: saved?.email ?? true };
+        }
+        return values;
     });
 
-    const notificationItems: { text: string; key: NotificationType }[] = [
-        {
-            text: $_("settings-notification-trail-comment"),
-            key: NotificationType.trailComment,
-        },
-        {
-            text: $_("settings-notification-new-follower"),
-            key: NotificationType.newFollower,
-        },
-        {
-            text: $_("settings-notification-trail-share"),
-            key: NotificationType.trailShare,
-        },
-        {
-            text: $_("settings-notification-trail-like"),
-            key: NotificationType.trailLike,
-        },
-        {
-            text: $_("settings-notification-list-share"),
-            key: NotificationType.listShare,
-        },
-        {
-            text: $_("settings-notification-summit-log-create"),
-            key: NotificationType.summitLogCreate,
-        },
-        {
-            text: $_("settings-notification-trail-mention"),
-            key: NotificationType.trailMention,
-        },
-        {
-            text: $_("settings-notification-comment-mention"),
-            key: NotificationType.commentMention,
-        },
-        {
-            text: $_("settings-notification-summit-log-mention"),
-            key: NotificationType.summitLogMention,
-        },
-    ];
-
-    async function updateNotificationSettings() {
-        await settings_update({
-            id: page.data.settings!.id,
-            notifications,
-        });
+    async function update(key: NotificationType, channel: "web" | "email", checked: boolean) {
+        if (saving || !data.settings?.id) return;
+        const previous = notifications;
+        notifications = { ...notifications, [key]: { ...notifications[key], [channel]: checked } };
+        saving = true;
+        try {
+            await settings_update({ id: data.settings.id, notifications });
+        } catch {
+            notifications = previous;
+            show_toast({ type: "error", icon: "close", text: $_("error-saving-settings") });
+        } finally {
+            saving = false;
+        }
     }
 </script>
 
-<svelte:head>
-    <title>{$_("settings")} | wanderer</title>
-</svelte:head>
-<h2 class="text-2xl font-semibold">{$_("notifications")}</h2>
-<hr class="mt-3 mb-4 border-input-border" />
-
-<div
-    class="grid gap-x-3 gap-y-3 items-center"
-    style="grid-template-columns: 1fr min-content min-content;"
->
-    <div></div>
-    <span class="text-sm font-medium">{$_("notification-web")}</span>
-    <span class="text-sm font-medium">{$_("email")}</span>
-    {#each notificationItems as item}
-        <p>{item.text}</p>
-        <div>
-            <Toggle
-                onchange={updateNotificationSettings}
-                bind:value={notifications[item.key].web}
-            ></Toggle>
-        </div>
-        <div>
-            <Toggle
-                onchange={updateNotificationSettings}
-                bind:value={notifications[item.key].email}
-            ></Toggle>
-        </div>
-    {/each}
-</div>
+<Card.Root class="gap-0 py-0">
+    <Table.Root aria-busy={saving}>
+        <Table.Header class="bg-muted/50">
+            <Table.Row>
+                <Table.Head scope="col" class="h-12 pl-4">
+                    <h2 class="font-semibold">{$_("personal-notification-type")}</h2>
+                </Table.Head>
+                {#each channels as channel}
+                    <Table.Head scope="col" class="w-16 text-center sm:w-32">{$_(channel.label)}</Table.Head>
+                {/each}
+            </Table.Row>
+        </Table.Header>
+        <Table.Body>
+            {#each types as key (key)}
+                {@const label = $_(`settings-notification-${key.replaceAll("_", "-")}`)}
+                <Table.Row>
+                    <Table.Head scope="row" class="h-14 whitespace-normal py-3 pl-4 font-normal">{label}</Table.Head>
+                    {#each channels as channel}
+                        <Table.Cell class="text-center">
+                            <Switch
+                                aria-label={`${label} · ${$_(channel.label)}`}
+                                disabled={saving || !data.settings?.id}
+                                bind:checked={
+                                    () => notifications[key][channel.key], (value) => update(key, channel.key, value)
+                                }
+                            />
+                        </Table.Cell>
+                    {/each}
+                </Table.Row>
+            {/each}
+        </Table.Body>
+    </Table.Root>
+</Card.Root>

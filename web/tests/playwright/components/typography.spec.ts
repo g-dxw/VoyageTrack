@@ -71,7 +71,7 @@ test("continues to honor browser font enlargement and dark-mode contrast tokens"
     await expect(page.locator("html")).toHaveClass(/dark/);
     expect(await fontSize(page.locator("body"))).toBe(15);
     const headingColor = await page.locator(".hero h1").evaluate(element => getComputedStyle(element).color.match(/[\d.]+/g)?.map(Number) ?? []);
-    expect(headingColor.slice(0, 3)).toEqual([245, 245, 245]);
+    expect(headingColor.slice(0, 3)).toEqual([245, 244, 242]);
     await page.getByRole("button", { name: "切换主题", exact: true }).click();
     await expect(page.locator("html")).toHaveClass(/light/);
 });

@@ -1,14 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { SUPPORTED_LOCALES } from "./locales";
+import { Language } from "#lib/models/settings.ts";
 import { LOCALE_COOKIE_NAME, localePreferenceCookie, readLocaleCookie, readLocalePreference, resolveLocalePreference } from "./preference";
 
 describe("browser language preference", () => {
+    it("allows the same languages for accounts and browser selections", () => {
+        expect(Object.values(Language).sort()).toEqual(SUPPORTED_LOCALES);
+    });
+
     it.each(SUPPORTED_LOCALES)("accepts the supported locale %s", language => {
         expect(readLocalePreference(language)).toBe(language);
     });
 
-    it.each(["zh-CN", "zh_Hans", "zh-Hans-CN", " ZH-cn "])("normalizes %s", language => {
+    it.each(["zh-CN", "zh_Hans", "zh-Hans-CN", "zh-Hans-TW", "zh-SG", " ZH-cn "])("normalizes %s", language => {
         expect(readLocalePreference(language)).toBe("zh");
+    });
+
+    it.each(["zh-TW", "zh_HK", "zh-MO", "zh-Hant-CN", "ZH_hant_tw"])("keeps Traditional Chinese for %s", language => {
+        expect(resolveLocalePreference(null, null, `${language},en;q=0.8`)).toBe("zh-Hant");
+        expect(readLocaleCookie(localePreferenceCookie(language, false))).toBe("zh-Hant");
+    });
+
+    it("resolves Japanese tags and keeps the explicit preference ahead of the account", () => {
+        expect(resolveLocalePreference(null, null, "ja-JP")).toBe("ja");
+        expect(resolveLocalePreference("zh-Hant", "ja", "zh-CN")).toBe("zh-Hant");
+        expect(resolveLocalePreference("ja-JP", "zh-Hant", "en")).toBe("ja");
     });
 
     it.each([undefined, null, "", "unsupported", "xx", "constructor", "en; Path=/", "zh,q=1"])("ignores invalid values: %s", value => {

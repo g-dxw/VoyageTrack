@@ -24,6 +24,8 @@ export default defineConfig({
 			}
 		})
 	],
+	// Let Tailwind resolve the style-only export during the server build.
+	ssr: { noExternal: ['tw-animate-css'] },
 	test: { include: ['src/**/*.{test,spec}.{js,ts}'] },
 	...(process.env.WANDERER_ENV == "dev" ? {
 		server: {
