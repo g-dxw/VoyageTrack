@@ -96,6 +96,9 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "runed@0.35.1": {
+      "@sveltejs/kit": "$@sveltejs/kit"
+    },
     "sveltekit-openapi-generator": {
       "vite": "$vite",
       "@sveltejs/kit": "^3.0.0"
