@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Page } from '../fixtures';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
 
@@ -13,7 +14,7 @@ async function openSecondEditorLink(page: Page) {
     return { parent, editor, linkDialog };
 }
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(dev ? 'development editors' : 'production editors', () => {
         let bundle: string;
         const runtimeErrors: string[] = [];

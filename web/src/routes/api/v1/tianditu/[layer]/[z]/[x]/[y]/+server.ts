@@ -1,5 +1,5 @@
 import { error, type RequestEvent } from "@sveltejs/kit";
-import { TIANDITU_API_KEY } from "#lib/config/map.ts";
+import { PUBLIC_TIANDITU_KEY } from "$app/env/private";
 
 const TIANDITU_TILE_HOST = "https://t0.tianditu.gov.cn";
 const TIANDITU_LAYERS: Record<string, string> = {
@@ -9,12 +9,12 @@ const TIANDITU_LAYERS: Record<string, string> = {
 };
 
 function isTileCoordinate(value: string | undefined): value is string {
-    return value !== undefined && /^\d+$/.test(value);
+    return value !== undefined && /^\d{1,9}$/.test(value);
 }
 
 export async function GET(event: RequestEvent) {
     const { layer, z, x, y } = event.params;
-    const tiandituLayer = layer ? TIANDITU_LAYERS[layer] : undefined;
+    const tiandituLayer = layer && Object.hasOwn(TIANDITU_LAYERS, layer) ? TIANDITU_LAYERS[layer] : undefined;
 
     if (
         !tiandituLayer ||
@@ -25,7 +25,18 @@ export async function GET(event: RequestEvent) {
         throw error(400, "Invalid Tianditu tile coordinates");
     }
 
-    const apiKey = event.locals.settings?.tiandituKey?.trim() || TIANDITU_API_KEY;
+    // A configured site key stays in PocketBase. A 204 is the only signal to
+    // use the legacy server-side deployment key (not the viewer's key).
+    const target = `${event.locals.pb.baseURL}/site/tianditu/${layer}/${z}/${x}/${y}`;
+    const tile = await fetch(target, { signal: event.request.signal, redirect: "error" }).catch(() => null);
+    if (!tile?.ok) error(502, "Tianditu tile request failed");
+    if (tile.status !== 204) {
+        return new Response(tile.body, { headers: {
+            "content-type": tile.headers.get("content-type") ?? "image/png",
+            "cache-control": "public, max-age=86400",
+        } });
+    }
+    const apiKey = PUBLIC_TIANDITU_KEY?.trim();
     if (!apiKey) {
         throw error(503, "Tianditu API key is not configured");
     }
@@ -47,6 +58,7 @@ export async function GET(event: RequestEvent) {
 
     try {
         const response = await event.fetch(url.toString(), {
+            redirect: "error",
             headers: {
                 Accept: "image/*",
                 "User-Agent":
@@ -61,17 +73,16 @@ export async function GET(event: RequestEvent) {
         });
         const headers = new Headers();
         const contentType = response.headers.get("content-type");
-        if (contentType) {
-            headers.set("content-type", contentType);
-        }
+        if (!response.ok || !contentType?.startsWith("image/")) throw new Error("Invalid tile");
+        headers.set("content-type", contentType);
         headers.set("cache-control", "public, max-age=86400");
 
         return new Response(response.body, {
             status: response.status,
             headers,
         });
-    } catch (cause) {
-        console.error("Tianditu tile request failed", cause);
+    } catch {
+        console.error("Tianditu tile request failed");
         throw error(502, "Tianditu tile request failed");
     }
 }

@@ -3,10 +3,12 @@ import type { PageLoad } from "./$types";
 import type { ListResult, RecordModel } from "pocketbase";
 import type { Trail } from "#lib/models/trail.ts";
 import { categories_index } from "#lib/stores/category_store.ts";
+import { orderedCatalog } from "#lib/models/site_settings.ts";
 import { plazaQuery } from "#lib/components/publishing/plaza_query.ts";
 
-export const load: PageLoad = async ({ url, fetch }) => {
-    const categories = await categories_index(fetch);
+export const load: PageLoad = async ({ url, fetch, parent }) => {
+    const [catalog, {siteSettings}] = await Promise.all([categories_index(fetch), parent()]);
+    const categories = orderedCatalog(catalog, siteSettings.categories.categories).filter(item => item.visible);
     const query = plazaQuery(url, categories);
     const params = new URLSearchParams({ page: String(query.page), perPage: "12", sort: query.sort, filter: query.filter, expand: "author,category" });
     const response = await fetch(`/api/v1/trail?${params}`);

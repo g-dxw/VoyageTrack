@@ -8,13 +8,13 @@ export function instanceText(
     key: keyof InstanceTexts,
     locale: string | null | undefined,
 ): string {
-    const language = locale?.split("-")[0].toLowerCase() ?? "";
-    const translated: unknown = instance?.translations?.[language]?.[key];
-    return (
-        (typeof translated === "string" && translated.trim()) ||
-        instance?.[key]?.trim() ||
-        ""
-    );
+    if (locale && instance?.translations) {
+        for (const language of [locale, locale.split("-")[0].toLowerCase()]) {
+            const translated = instance.translations[language]?.[key];
+            if (typeof translated === "string" && translated.trim()) return translated.trim();
+        }
+    }
+    return instance?.[key]?.trim() ?? "";
 }
 
 /** Empty without the untranslated text, so clearing that hides every language. */

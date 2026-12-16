@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { page } from "$app/state";
     import Modal from "#lib/components/base/modal.svelte";
     import type { PluginInstance } from "#lib/models/plugin_instance.ts";
     import type { PluginProvider } from "#lib/models/plugin_provider.ts";
@@ -6,6 +7,7 @@
     import { plugin_instances_index } from "#lib/stores/plugin_instance_store.ts";
     import { plugins_index } from "#lib/stores/plugin_store.ts";
     import { theme } from "#lib/stores/theme_store.ts";
+    import { currentUser } from "#lib/stores/user_store.ts";
     import { show_toast } from "#lib/stores/toast_store.svelte.ts";
     import { pluginTitle as localizedPluginTitle } from "#lib/util/plugin_i18n.ts";
     import { onMount } from "svelte";
@@ -17,6 +19,8 @@
     }
 
     let { trail, share }: Props = $props();
+    const permissions = $derived(page.data.operationsPermissions);
+    const canManagePlugins = $derived(!!$currentUser && permissions?.userId === $currentUser.id && permissions.canOperate);
 
     const uid = $props.id();
     const modalId = `send-modal-${uid}`;
@@ -117,9 +121,9 @@
             </div>
         {:else if eligible.length === 0}
             <p class="text-sm text-gray-500">{$_("no-send-plugins")}</p>
-            <a class="btn-secondary mt-4 inline-block" href="/settings/plugins"
-                >{$_("plugins")}</a
-            >
+            {#if canManagePlugins}
+                <a class="btn-secondary mt-4 inline-block" href="/admin/plugins">{$_("workspace-plugins")}</a>
+            {/if}
         {:else}
             <div class="flex flex-wrap items-center gap-4">
                 {#each eligible as plugin (plugin.id)}

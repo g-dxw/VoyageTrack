@@ -100,7 +100,12 @@ async function requestLimit(url: URL, request: Request): Promise<{ limit: number
     if (request.method === "POST" && /^\/api\/v1\/trail\/convert\/?$/.test(path)) return { limit: await trackBodyLimit(), upload: true };
     const multipart = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() === "multipart/form-data";
     // Match the operations proxy: a 20 MiB file plus 1 MiB for multipart fields.
-    if (multipart && request.method === "POST" && /^\/api\/v1\/operations\/drafts\/[a-zA-Z0-9]{15}\/(?:track|assets)$/.test(path)) {
+    if (multipart && request.method === "PUT" && /^\/api\/v1\/operations\/(?:personal-)?drafts\/[a-zA-Z0-9]{15}$/.test(path)) {
+        return { limit: Math.min(uploadBodyLimit(BODY_SIZE_LIMIT), 21 * 1024 * 1024), upload: true };
+    }
+    if (multipart && request.method === "POST" && (path === "/api/v1/operations/personal-tracks" ||
+        /^\/api\/v1\/operations\/personal-drafts\/[a-zA-Z0-9]{15}\/assets$/.test(path) ||
+        /^\/api\/v1\/operations\/drafts\/[a-zA-Z0-9]{15}\/(?:track|assets)$/.test(path))) {
         return { limit: Math.min(uploadBodyLimit(BODY_SIZE_LIMIT), 21 * 1024 * 1024), upload: true };
     }
     if (multipart && request.method === "PUT" && path === "/api/v1/trail/upload") return { limit: await trackBodyLimit(), upload: true };

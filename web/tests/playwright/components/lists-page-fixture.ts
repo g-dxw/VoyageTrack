@@ -75,7 +75,7 @@ export async function buildListsPageFixture(dev: boolean) {
 
 export async function mountListsPageFixture(page: Page, bundle: string, selected = false) {
     await page.route('http://lists-page.test/**', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><style>
-        * { box-sizing: border-box; } body { margin: 0; } main { display: grid; gap: 12px; } #list-container { overflow-y: auto; }
+        * { box-sizing: border-box; } body { margin: 0; container: public / inline-size; } main { display: grid; gap: 12px; } #list-container { overflow-y: auto; }
     </style></head><body></body></html>` }));
     await page.goto('http://lists-page.test/');
     await page.evaluate(selected => (window as any).fixtureSelected = selected, selected);

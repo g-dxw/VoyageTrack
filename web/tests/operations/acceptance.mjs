@@ -14,7 +14,7 @@ const base = fixture.baseURL;
 const pb = fixture.pocketbaseURL;
 const catalog = JSON.parse(await readFile(new URL('../../src/lib/i18n/locales/zh.json', import.meta.url), 'utf8'));
 const t = key => catalog[key] ?? key;
-const output = resolve(dirname(file), 'screenshots');
+const output = process.env.CI ? resolve('test-results/operations') : resolve(dirname(file), 'screenshots');
 await mkdir(output, { recursive:true });
 const checks = [];
 function pass(name) { checks.push(name); console.log(`PASS ${name}`); }
@@ -53,13 +53,14 @@ async function pageFor(role) {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   if (role) {
-    await page.goto(base+'/login');
-    await page.waitForLoadState('networkidle');
-    await page.locator('input[name="username"]').fill(users[role].username);
-    await page.locator('input[name="password"]').fill(fixture.password);
-    await page.locator('button[type="submit"]').click();
-    await page.waitForURL(url => url.pathname === '/', {waitUntil:'domcontentloaded'}).catch(async error => { await page.screenshot({path:resolve(output,'login-failure.png')}); console.log('Login alerts:', await page.getByRole('alert').allTextContents()); console.log('Runtime errors:',errors); throw error; });
-    auths[role] = await request('/api/collections/users/auth-with-password',{method:'POST',body:{identity:users[role].username,password:fixture.password}});
+    // The web login sets this browser context's cookie and returns the native
+    // token. The separate login suite already exercises the form and redirect.
+    const login = await page.request.post(base+'/api/v1/auth/login', {
+      data: {username:users[role].username, password:fixture.password}, maxRedirects:0,
+    });
+    expect(login.status(), `Sign in ${role}`).toBe(200);
+    auths[role] = await login.json();
+    expect(auths[role].record.id).toBe(users[role].id);
   }
   return page;
 }
@@ -76,7 +77,9 @@ async function shot(page,name) {
     await expect(maps.nth(i)).toHaveAttribute('data-map-state','ready',{timeout:30000});
   }
   await page.evaluate(()=>scrollTo(0,0));
-  await page.screenshot({path:resolve(output,`${name}.png`),fullPage:true});
+  if (!process.env.CI || name.endsWith('-failure')) {
+    await page.screenshot({path:resolve(output,`${name}.png`),fullPage:true});
+  }
 }
 async function clickAndWait(page,name,suffix,method='POST',expectedStatus=200) {
   const result=page.waitForResponse(r=>r.url().endsWith(suffix) && r.request().method()===method);
@@ -91,19 +94,28 @@ try {
   pages.reader=await pageFor('reader');
   pages.public=await pageFor();
   const op=pages.operator, manager=pages.reviewer, reader=pages.reader, visitor=pages.public;
+  await op.goto(base+'/admin');
+  await expect(op.getByTestId('workspace')).toBeVisible();
+  await expect(op.locator('[data-app-header], footer.platform-footer')).toHaveCount(0);
+  await expect(op.locator('a[href="/admin/plugins"],a[href="/admin/similar-trails"]')).toHaveCount(2);
+  await expect(op.locator('a[href^="/admin/reviews"],a[href="/admin/resources"],a[href="/admin/featured"]')).toHaveCount(0);
   await op.goto(base+'/operations');
   await expect(op.getByRole('link',{name:t('operations-new-trail'),exact:true}).first()).toBeVisible();
   await shot(op,'operations-empty');
-  for (const [page,path] of [[reader,'/operations'],[reader,'/admin/reviews'],[op,'/admin/reviews'],[manager,'/operations']]) {
-    const response=await page.goto(base+path,{waitUntil:'domcontentloaded'});
-    expect(response.status()).toBe(403);
+  for (const [page,path] of [[reader,'/admin'],[reader,'/operations'],[reader,'/admin/reviews'],[op,'/admin/reviews'],[manager,'/operations'],[manager,'/admin/plugins'],[manager,'/admin/similar-trails']]) {
+    // Assert the route's own status with the same session, without loading an
+    // error page or accepting a redirect to another route.
+    const response=await page.request.get(base+path,{headers:{Accept:'text/html'},maxRedirects:0});
+    expect(response.status(), `Expected access denial for ${path}`).toBe(403);
   }
   expect((await api(reader,'drafts','POST',{name:'forbidden'})).status).toBe(403);
   const actors=await request('/api/collections/activitypub_actors/records?filter='+encodeURIComponent(`user='${users.operator.id}'`),{token:admin.token});
   const native=await fetch(pb+'/api/collections/trails/records',{method:'POST',headers:{authorization:auths.operator.token,'content-type':'application/json'},body:JSON.stringify({name:'bypass',public:true,author:actors.items[0].id})});
   expect(native.status).toBe(403);
   pass('independent roles and native/online permission guards');
+  // Wait for the client layout effect: SSR inputs are visible before file handlers attach.
   await op.goto(base+'/operations/new');
+  await expect(op.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await op.getByLabel(t('operations-trail-name'),{exact:true}).fill('四姑娘山 · 长坪沟内容验收');
   const gpx=`<?xml version="1.0"?><gpx version="1.1" creator="operations-acceptance" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="31.10" lon="102.90"><name>木骡子观景点</name><desc>沿途观景点，合成验收数据</desc></wpt><trk><name>合成验收轨迹</name><trkseg><trkpt lat="31.10" lon="102.90"><ele>3000</ele><time>2026-11-01T01:00:00Z</time></trkpt><trkpt lat="31.11" lon="102.91"><ele>3100</ele><time>2026-11-01T01:30:00Z</time></trkpt><trkpt lat="31.12" lon="102.92"><ele>3050</ele><time>2026-11-01T02:00:00Z</time></trkpt></trkseg></trk></gpx>`;
   await op.getByLabel(t('operations-track-file'),{exact:true}).setInputFiles({name:'acceptance.gpx',mimeType:'application/gpx+xml',buffer:Buffer.from(gpx)});
@@ -113,7 +125,10 @@ try {
   let draft=(await api(op,`drafts/${id}`)).body;
   expect(draft.track.duration).toBe(3600);
   expect(draft.document.blocks.some(b=>b.type==='waypoint')).toBeTruthy();
-  await expect(op.getByRole('heading',{name:t('operations-edit-content')})).toBeVisible();
+  const tab = key => op.getByTestId('operations-editor').getByRole('button',{name:t(`composer-${key}`),exact:true}).click();
+  await expect(op.getByRole('heading',{name:draft.name,exact:true})).toBeVisible();
+  await expect(op.getByTestId('waypoint-list')).toContainText('木骡子观景点');
+  await tab('article');
   pass('real GPX upload, metrics in seconds and imported point');
   await op.getByRole('button',{name:'+ '+t('operations-insert-media'),exact:true}).click();
   const media=op.getByRole('region',{name:t('operations-media-library'),exact:true});
@@ -146,8 +161,10 @@ try {
   await expect(gallery.locator('figure img').first()).toHaveAttribute('src',draft.assets[1].url);
   await gallery.locator('figure').last().getByRole('button').first().click();
   await expect(gallery.locator('figure img').first()).toHaveAttribute('src',asset.url);
+  await tab('basic');
   await op.getByLabel(t('operations-summary'),{exact:true}).fill('从沟口进入高山河谷，沿林间步道到达开阔草甸。此页面使用合成轨迹与示意素材验收线上内容流程。');
   await op.locator('select[id$="-cover"]').selectOption(draft.assets.find(a=>a.category==='sandbox').id);
+  await tab('article');
   await op.getByRole('button',{name:'+ '+t('operations-add-section'),exact:true}).click();
   const section=op.getByTestId('operations-block-text').last();
   await section.getByLabel(t('operations-section-title'),{exact:true}).fill('路线介绍与行前准备');
@@ -161,7 +178,9 @@ try {
   expect(draft.document.blocks.find(b=>b.type==='text').html).toContain('<strong>');
   const order=draft.document.blocks.map(b=>b.id);
   await op.reload();
+  await expect(op.locator('html')).toHaveAttribute('lang', 'zh-CN');
   expect((await api(op,`drafts/${id}`)).body.document.blocks.map(b=>b.id)).toEqual(order);
+  await tab('article');
   await expect(op.getByTestId('operations-block-text').locator('[contenteditable="true"]')).toContainText('分段信息');
   await shot(op,'operations-editor-desktop');
   await op.setViewportSize({width:390,height:844});
@@ -172,11 +191,12 @@ try {
   const newerSummary='另一处保存的路线介绍';
   const concurrent=await api(op,`drafts/${id}`,'PUT',{revision:draft.revision,name:draft.name,document:{...draft.document,summary:newerSummary}});
   expect(concurrent.status).toBe(200);
+  await tab('basic');
   await op.getByLabel(t('operations-summary'),{exact:true}).fill('本地编辑仍保留的冲突文本');
   await clickAndWait(op,t('operations-save-draft'),`/drafts/${id}`,'PUT',409);
   await expect(op.getByTestId('operations-editor').getByRole('alert')).toContainText(t('operations-error-conflict'));
   await expect(op.getByLabel(t('operations-summary'),{exact:true})).toHaveValue('本地编辑仍保留的冲突文本');
-  await op.getByRole('button',{name:'+ '+t('operations-insert-media'),exact:true}).click();
+  await op.getByRole('button',{name:t('operations-upload-and-insert'),exact:true}).click();
   await selection.last().check();
   await media.locator('article').first().getByRole('button').click();
   const mediaTitle=media.getByLabel(t('operations-media-title'),{exact:true});
@@ -194,25 +214,34 @@ try {
   await expect(op.getByRole('button',{name:t('operations-save-draft'),exact:true})).toHaveCount(0);
   expect((await api(op,`drafts/${id}`,'PUT',{revision:draft.revision,name:draft.name,document:draft.document})).status).toBe(409);
   expect((await api(op,'reviews')).status).toBe(403);
+  await manager.goto(base+'/admin');
+  await expect(manager.getByTestId('workspace')).toBeVisible();
+  await expect(manager.locator('a[href^="/operations"],a[href="/admin/featured"],a[href="/admin/plugins"],a[href="/admin/similar-trails"]')).toHaveCount(0);
+  await expect(manager.locator('a[href^="/admin/reviews/"]').filter({hasText:draft.name}).first()).toBeVisible();
   await manager.goto(base+'/admin/reviews');
   let reviews=(await api(manager,'reviews?status=pending')).body.items;
   let review=reviews.find(r=>r.draftId===id);
   await manager.goto(base+'/admin/reviews/'+review.id);
+  await expect(manager.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await shot(manager,'manager-review-desktop');
   await manager.goto(base+'/admin/resources');
   await shot(manager,'manager-resources-desktop');
   await manager.goto(base+'/admin/reviews/'+review.id);
+  await expect(manager.locator('html')).toHaveAttribute('lang', 'zh-CN');
   expect((await manager.request.get(base+asset.url)).status()).toBe(200);
   await manager.getByLabel(t('publishing-return-reason'),{exact:true}).fill('请补充交通和路线说明后重新提交。');
   review=await clickAndWait(manager,t('publishing-return-for-changes'),`/reviews/${review.id}/decision`);
   expect(review.status).toBe('returned');
   await op.reload();
+  await expect(op.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(op.getByText('请补充交通和路线说明后重新提交。',{exact:true})).toBeVisible();
+  await tab('basic');
   await op.getByLabel(t('operations-summary'),{exact:true}).fill('补充后：沟口可到达，沿河谷行进，包含交通说明与分段介绍。验收使用合成轨迹，不作真实出行依据。');
   await clickAndWait(op,t('operations-submit-review'),`/drafts/${id}/submit`);
   reviews=(await api(manager,'reviews?status=pending')).body.items;
   review=reviews.find(r=>r.draftId===id);
   await manager.goto(base+'/admin/reviews/'+review.id);
+  await expect(manager.locator('html')).toHaveAttribute('lang', 'zh-CN');
   review=await clickAndWait(manager,t('publishing-approve-and-publish'),`/reviews/${review.id}/decision`);
   expect(review.status).toBe('approved');
   pass('immutable submission, return reason, edit/resubmit and approve/publish');
@@ -241,6 +270,7 @@ try {
   await expect(reader.locator('a[href^="/trail/edit"],a[href="/operations"]')).toHaveCount(0);
   pass('anonymous plaza, rich article and map; mobile no horizontal overflow');
   await op.reload();
+  await expect(op.locator('html')).toHaveAttribute('lang', 'zh-CN');
   const published=(await api(op,`drafts/${id}`)).body;
   const modified=await api(op,`drafts/${id}`,'PUT',{revision:published.revision,name:'未审核的新标题',document:{...published.document,summary:'未审核的新正文'}});
   expect(modified.status).toBe(200);expect(modified.body.status).toBe('draft');
@@ -256,8 +286,8 @@ try {
   await op.goto(base+'/operations');
   await shot(op,'operations-list-desktop');
   expect(errors).toEqual([]);
-  await writeFile(resolve(dirname(file),'acceptance-results.json'),JSON.stringify({checks,screenshots:output,consoleErrors:errors},null,2));
-  console.log(`Complete: ${checks.length} end-to-end groups passed; screenshots saved.`);
+  await writeFile(resolve(dirname(file),'acceptance-results.json'),JSON.stringify({checks,screenshots:process.env.CI ? null : output,consoleErrors:errors},null,2));
+  console.log(`Complete: ${checks.length} end-to-end groups passed.`);
 } catch (error) {
   for (const [role,page] of Object.entries(pages)) await shot(page,`${role}-failure`).catch(()=>{});
   console.log('Runtime errors:', errors);

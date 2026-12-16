@@ -1,4 +1,9 @@
 <script lang="ts">
+    import { page } from "$app/state";
+    import { Collapsible } from "bits-ui";
+    import ChevronDown from "@lucide/svelte/icons/chevron-down";
+    import { siteSearchFilters } from "#lib/models/site_settings.ts";
+    import { normalizeTrailSearchFilterSections, type TrailSearchFilterId } from "#lib/models/trail_search_settings.ts";
     import type { Category } from "#lib/models/category.ts";
     import type { TrailFilter } from "#lib/models/trail.ts";
     import { searchLocations } from "#lib/stores/search_store.ts";
@@ -39,6 +44,10 @@
         publicOnly = false,
         onupdate,
     }: Props = $props();
+
+    const sections = $derived(normalizeTrailSearchFilterSections(page.data.siteSettings.search));
+    const common = $derived(siteSearchFilters.filter(item=>sections[item.id]==="general"));
+    const advanced = $derived(siteSearchFilters.filter(item=>sections[item.id]==="advanced"));
 
     const radioGroupCompletenessItems: RadioItem[] = [
         { text: $_("completed"), value: "completed" },
@@ -166,6 +175,104 @@
     }
 </script>
 
+{#snippet editor(field:TrailSearchFilterId)}
+    {#if field === "activity"}
+        <TrailCategoryFilter
+            {categories}
+            {filter}
+            onupdate={update}
+        />
+    {:else if field === "tags"}
+        <Combobox
+            bind:value={getFilterTags, setFilterTags}
+            onupdate={searchTags}
+            placeholder={`${$_("filter-tags")}...`}
+            items={tagItems}
+            label={$_("tags")}
+            multiple
+            chips
+        ></Combobox>
+    {:else if field === "difficulty"}
+        <MultiSelect
+            onchange={(value) => setDifficultyFilter(value)}
+            label={$_("difficulty")}
+            items={difficultyItems}
+            placeholder={`${$_("filter-difficulty")}...`}
+        ></MultiSelect>
+    {:else if field === "distance"}
+        <p class="text-sm font-medium pb-4">{$_("distance")}</p>
+        <DoubleSlider
+            minValue={filter.distanceMin}
+            maxValue={filter.distanceLimit}
+            bind:currentMin={filter.distanceMin}
+            bind:currentMax={filter.distanceMax}
+            onset={() => update()}
+        ></DoubleSlider>
+        <div class="flex justify-between">
+            <span>{formatDistance(filter.distanceMin)}</span>
+            <span
+                >{formatDistance(filter.distanceMax)}{filter.distanceMax ==
+                filter.distanceLimit
+                    ? "+"
+                    : ""}</span
+            >
+        </div>
+    {:else if field === "gain"}
+        <p class="text-sm font-medium pb-4">{$_("elevation-gain")}</p>
+        <DoubleSlider
+            minValue={filter.elevationGainMin}
+            maxValue={filter.elevationGainLimit}
+            bind:currentMin={filter.elevationGainMin}
+            bind:currentMax={filter.elevationGainMax}
+            onset={() => update()}
+        ></DoubleSlider>
+        <div class="flex justify-between">
+            <span>{formatElevation(filter.elevationGainMin)}</span>
+            <span
+                >{formatElevation(
+                    filter.elevationGainMax,
+                )}{filter.elevationGainMax == filter.elevationGainLimit
+                    ? "+"
+                    : ""}</span
+            >
+        </div>
+    {:else if field === "loss"}
+        <p class="text-sm font-medium pb-4">{$_("elevation-loss")}</p>
+        <DoubleSlider
+            minValue={filter.elevationLossMin}
+            maxValue={filter.elevationLossLimit}
+            bind:currentMin={filter.elevationLossMin}
+            bind:currentMax={filter.elevationLossMax}
+            onset={() => update()}
+        ></DoubleSlider>
+        <div class="flex justify-between">
+            <span>{formatElevation(filter.elevationLossMin)}</span>
+            <span
+                >{formatElevation(
+                    filter.elevationLossMax,
+                )}{filter.elevationLossMax == filter.elevationLossLimit
+                    ? "+"
+                    : ""}</span
+            >
+        </div>
+    {:else if field === "date"}
+        <div class="space-y-2">
+            <Datepicker
+                name="startDate"
+                label={$_("after")}
+                bind:value={filter.startDate}
+                onchange={update}
+            ></Datepicker>
+            <Datepicker
+                name="endDate"
+                label={$_("before")}
+                bind:value={filter.endDate}
+                onchange={update}
+            ></Datepicker>
+        </div>
+    {/if}
+{/snippet}
+
 <div class="trail-filter p-4 md:p-5 border border-input-border rounded-xl">
     {#if showTrailSearch}
         <div class="flex gap-2 items-center">
@@ -190,23 +297,19 @@
             {#if showTrailSearch}
                 <hr class="my-4 border-separator" />
             {/if}
-            <TrailCategoryFilter
-                {categories}
-                {filter}
-                onupdate={update}
-            />
-            <hr class="my-4 border-separator" />
-            <Combobox
-                bind:value={getFilterTags, setFilterTags}
-                onupdate={searchTags}
-                placeholder={`${$_("filter-tags")}...`}
-                items={tagItems}
-                label={$_("tags")}
-                multiple
-                chips
-            ></Combobox>
-            <hr class="my-4 border-separator" />
-
+            <div class="divide-y divide-border">
+                {#each common as item (item.id)}<div class="py-4 first:pt-0">{@render editor(item.id)}</div>{/each}
+                {#if advanced.length}
+                    <Collapsible.Root open={!common.length}>
+                        <Collapsible.Trigger class="flex min-h-11 w-full items-center justify-between text-sm font-medium data-[state=open]:[&_svg]:rotate-180">
+                            {$_("trail-search-more")}<ChevronDown class="size-4" />
+                        </Collapsible.Trigger>
+                        <Collapsible.Content class="divide-y divide-border">
+                            {#each advanced as item (item.id)}<div class="py-4">{@render editor(item.id)}</div>{/each}
+                        </Collapsible.Content>
+                    </Collapsible.Root>
+                {/if}
+            </div>
             {#if $currentUser && !publicOnly}
                 <ActorSearch
                     onclick={(item) => setAuthorFilter(item)}
@@ -261,13 +364,6 @@
 
                 <hr class="my-4 border-separator" />
             {/if}
-            <MultiSelect
-                onchange={(value) => setDifficultyFilter(value)}
-                label={$_("difficulty")}
-                items={difficultyItems}
-                placeholder={`${$_("filter-difficulty")}...`}
-            ></MultiSelect>
-            <hr class="my-4 border-separator" />
             {#if showCitySearch}
                 <div class="mb-5">
                     <Search
@@ -291,78 +387,6 @@
                 </p>
                 <hr class="my-4 border-separator" />
             {/if}
-            <p class="text-sm font-medium pb-4">{$_("distance")}</p>
-            <DoubleSlider
-                minValue={filter.distanceMin}
-                maxValue={filter.distanceLimit}
-                bind:currentMin={filter.distanceMin}
-                bind:currentMax={filter.distanceMax}
-                onset={() => update()}
-            ></DoubleSlider>
-            <div class="flex justify-between">
-                <span>{formatDistance(filter.distanceMin)}</span>
-                <span
-                    >{formatDistance(filter.distanceMax)}{filter.distanceMax ==
-                    filter.distanceLimit
-                        ? "+"
-                        : ""}</span
-                >
-            </div>
-            <hr class="my-4 border-separator" />
-            <p class="text-sm font-medium pb-4">{$_("elevation-gain")}</p>
-            <DoubleSlider
-                minValue={filter.elevationGainMin}
-                maxValue={filter.elevationGainLimit}
-                bind:currentMin={filter.elevationGainMin}
-                bind:currentMax={filter.elevationGainMax}
-                onset={() => update()}
-            ></DoubleSlider>
-            <div class="flex justify-between">
-                <span>{formatElevation(filter.elevationGainMin)}</span>
-                <span
-                    >{formatElevation(
-                        filter.elevationGainMax,
-                    )}{filter.elevationGainMax == filter.elevationGainLimit
-                        ? "+"
-                        : ""}</span
-                >
-            </div>
-            <hr class="my-4 border-separator" />
-            <p class="text-sm font-medium pb-4">{$_("elevation-loss")}</p>
-            <DoubleSlider
-                minValue={filter.elevationLossMin}
-                maxValue={filter.elevationLossLimit}
-                bind:currentMin={filter.elevationLossMin}
-                bind:currentMax={filter.elevationLossMax}
-                onset={() => update()}
-            ></DoubleSlider>
-            <div class="flex justify-between">
-                <span>{formatElevation(filter.elevationLossMin)}</span>
-                <span
-                    >{formatElevation(
-                        filter.elevationLossMax,
-                    )}{filter.elevationLossMax == filter.elevationLossLimit
-                        ? "+"
-                        : ""}</span
-                >
-            </div>
-            <hr class="my-4 border-separator" />
-
-            <div class="space-y-2">
-                <Datepicker
-                    name="startDate"
-                    label={$_("after")}
-                    bind:value={filter.startDate}
-                    onchange={update}
-                ></Datepicker>
-                <Datepicker
-                    name="endDate"
-                    label={$_("before")}
-                    bind:value={filter.endDate}
-                    onchange={update}
-                ></Datepicker>
-            </div>
-            <hr class="my-4 border-separator" />
             {#if !publicOnly}
             <p class="text-sm font-medium pb-4">{$_("like-status")}</p>
             <input

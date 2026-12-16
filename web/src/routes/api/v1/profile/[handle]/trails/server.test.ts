@@ -1,3 +1,4 @@
+import { defaultSiteSettings } from "#lib/models/site_settings.ts";
 import type { RequestEvent } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,12 +28,7 @@ function profileTrailsEvent(
         locals: {
             user,
             ms: { index: vi.fn(() => ({ search })) },
-            pb: {
-                filter: vi.fn(() => ""),
-                collection: vi.fn(() => ({
-                    getFullList: vi.fn(async () => []),
-                })),
-            },
+            pb: { send: vi.fn(async () => defaultSiteSettings()) },
         },
         fetch: vi.fn(),
     } as unknown as RequestEvent;

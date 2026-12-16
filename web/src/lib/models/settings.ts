@@ -10,12 +10,14 @@ export enum Language {
   fr = "fr",
   hu = "hu",
   it = "it",
+  ja = "ja",
   nl = "nl",
   no = "no",
   pl = "pl",
   pt = "pt",
   ru = "ru",
-  zh = "zh"
+  zh = "zh",
+  zhHant = "zh-Hant",
 }
 
 class Settings {

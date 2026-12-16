@@ -1,80 +1,49 @@
 <script lang="ts">
-    import { page } from "$app/state";
-    import Modal from "#lib/components/base/modal.svelte";
-    import QrCodeWithLogo from "#lib/vendor/qr-code-with-logos/index.js";
-    import { onMount } from "svelte";
     import { _ } from "svelte-i18n";
-    import TextField from "../base/text_field.svelte";
+    import Share from "@lucide/svelte/icons/share-2";
+    import Copy from "@lucide/svelte/icons/copy";
+    import Download from "@lucide/svelte/icons/download";
+    import * as Dialog from "#lib/components/ui/dialog/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import { Input } from "#lib/components/ui/input/index.ts";
+    import QrCodeWithLogo from "#lib/vendor/qr-code-with-logos/index.js";
     import { show_toast } from "#lib/stores/toast_store.svelte.ts";
 
-    let modal: Modal;
-
-    export function openModal() {
-        modal.openModal();
-    }
-
-    let qrcode: any | null = null;
-
-    onMount(() => {
-        qrcode = new QrCodeWithLogo({
-            content: page.url.href,
-            image: document.getElementById("qrcode") as HTMLImageElement,
-            logo: {
-                src: "/favicon.png",
-            },
-        });
+    let { url }: { url: string } = $props();
+    let image = $state<HTMLImageElement>();
+    let qrcode: { downloadImage: () => void } | undefined;
+    $effect(() => {
+        if (!image) return;
+        qrcode = new QrCodeWithLogo({ content: url, image, logo: { src: "/favicon.png" } });
+        return () => {
+            qrcode = undefined;
+        };
     });
 
-    function copyURLToClipboard() {
-        navigator.clipboard.writeText(page.url.href);
-        show_toast({
-            text: $_("link-copied"),
-            icon: "circle-info",
-            type: "info",
-        });
-    }
-
-    function downloadQRCode() {
-        if (!qrcode) {
-            return;
+    async function copyURL() {
+        try {
+            await navigator.clipboard.writeText(url);
+            show_toast({ text: $_("link-copied"), icon: "check", type: "success" });
+        } catch {
+            show_toast({ text: $_("personal-copy-error"), icon: "close", type: "error" });
         }
-        qrcode.downloadImage();
     }
 </script>
 
-<Modal
-    id="password-modal"
-    size="md:max-w-xl"
-    title={$_("share-profile")}
-    bind:this={modal}
->
-    {#snippet content()}
-        <div class="flex">
-            <div class="space-y-2">
-                <img class="w-64" id="qrcode" alt={$_("qr-code")} />
-                <button
-                    class="btn-secondary w-full"
-                    onclick={() => downloadQRCode()}
-                >
-                    <i class="fa fa-download mr-2"></i>
-                    <span>{$_("download")}</span>
-                </button>
-            </div>
-            <div class="space-y-4">
-                <p>
-                    {$_("share-profile-hint")}
-                </p>
-                <div class="flex gap-x-2 items-center">
-                    <div class="basis-full">
-                        <TextField value={page.url.href} disabled></TextField>
-                    </div>
-                    <button
-                    aria-label={$_("copy-profile-url")}
-                    class="btn-icon" onclick={copyURLToClipboard}>
-                        <i class="fa-regular fa-copy"></i>
-                    </button>
-                </div>
-            </div>
+<Dialog.Root>
+    <Dialog.Trigger>
+        {#snippet child({ props })}<Button {...props} variant="outline"><Share />{$_("share-profile")}</Button>{/snippet}
+    </Dialog.Trigger>
+    <Dialog.Content>
+        <Dialog.Header>
+            <Dialog.Title>{$_("share-profile")}</Dialog.Title>
+            <Dialog.Description>{$_("share-profile-hint")}</Dialog.Description>
+        </Dialog.Header>
+        <img class="mx-auto aspect-square w-44" bind:this={image} alt={$_("qr-code")} />
+        <div class="flex min-w-0 items-center gap-2">
+            <Input value={url} readonly aria-label={$_("url")} onclick={(event) => event.currentTarget.select()} />
+            <Button variant="outline" size="icon" aria-label={$_("copy-profile-url")} onclick={copyURL}><Copy /></Button>
         </div>
-    {/snippet}
-</Modal>
+        <Dialog.Footer><Button onclick={() => qrcode?.downloadImage()}><Download />{$_("download")}</Button></Dialog.Footer>
+    </Dialog.Content>
+</Dialog.Root>

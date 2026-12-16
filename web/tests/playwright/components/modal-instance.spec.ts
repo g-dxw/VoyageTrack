@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test } from '../fixtures';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
 
@@ -23,7 +24,7 @@ const pairSource = `
     </section>
 `;
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test(`opens and closes its own dialog despite duplicate ids (${dev ? 'development' : 'production'})`, async ({ page }) => {
         const runtimeErrors: string[] = [];
         page.on('pageerror', error => runtimeErrors.push(error.message));

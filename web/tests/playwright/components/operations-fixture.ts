@@ -85,4 +85,7 @@ export async function fixtureLogin(page: Page, user: OperationsFixtureUser, lang
     await page.getByRole("button", { name: language === "zh" ? "登录" : "Login", exact: true }).click();
     expect((await response).status()).toBe(200);
     await expect(page).toHaveURL(new URL("/", fixtureBaseURL).href);
+    // Login reloads the document. The layout sets this attribute when the
+    // server-rendered menu buttons have their client-side handlers attached.
+    if (language === "zh") await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
 }

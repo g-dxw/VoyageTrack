@@ -1,190 +1,181 @@
 <script lang="ts">
     import { refreshAll } from "$app/navigation";
     import { page } from "$app/state";
-    import Button from "#lib/components/base/button.svelte";
-    import type { DropdownItem } from "#lib/components/base/dropdown.svelte";
+    import { _, locale } from "svelte-i18n";
+    import User from "@lucide/svelte/icons/user-round";
+    import Route from "@lucide/svelte/icons/route";
+    import Chart from "@lucide/svelte/icons/chart-no-axes-combined";
+    import Edit from "@lucide/svelte/icons/pencil";
+    import UserPlus from "@lucide/svelte/icons/user-round-plus";
+    import Check from "@lucide/svelte/icons/check";
+    import Calendar from "@lucide/svelte/icons/calendar-days";
+    import * as Card from "#lib/components/ui/card/index.ts";
+    import * as Avatar from "#lib/components/ui/avatar/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import { Alert } from "#lib/components/ui/alert/index.ts";
+    import { Separator } from "#lib/components/ui/separator/index.ts";
+    import MetaTags from "#lib/components/base/meta_tags.svelte";
     import ProfileShareModal from "#lib/components/profile/profile_share_modal.svelte";
     import { follows_create, follows_delete } from "#lib/stores/follow_store.ts";
-    import { theme } from "#lib/stores/theme_store.ts";
     import { currentUser } from "#lib/stores/user_store.ts";
-    import { _, locale } from "svelte-i18n";
-    import errorDark from "#lib/assets/svgs/empty_states/error_dark.svg";
-    import errorLight from "#lib/assets/svgs/empty_states/error_light.svg";
-    import MetaTags from "#lib/components/base/meta_tags.svelte";
+    import { show_toast } from "#lib/stores/toast_store.svelte.ts";
+    import { sanitizeHTML } from "#lib/util/sanitize_html.ts";
+    import { getFileURL } from "#lib/util/file_util.ts";
+    import type { Profile } from "#lib/models/profile.ts";
+    import type { LayoutProps } from "./$types";
 
-    let { data, children } = $props();
-
-    let profileShareModal: ProfileShareModal | undefined = $state();
-
-    let followLoading: boolean = $state(false);
-
-    const profileLinks: DropdownItem[] = $derived([
-        {
-            text: $_("profile"),
-            value: `/profile/${page.params.handle}`,
-            icon: "user",
-        },
-        {
-            text: $_("trail", { values: { n: 2 } }),
-            value: `/profile/${page.params.handle}/trails`,
-            icon: "route",
-        },
-        {
-            text: $_("statistics"),
-            value: `/profile/${page.params.handle}/stats`,
-            icon: "chart-pie",
-        },
-    ]);
-
-    let activeIndex = $derived(
-        profileLinks.findIndex((l) => l.value === page.url.pathname),
+    let { data, children }: LayoutProps = $props();
+    const profile: Profile = $derived(data.profile);
+    const home = $derived(`/profile/${page.params.handle}`);
+    const own = $derived(data.isOwnProfile);
+    const overview = $derived(page.url.pathname === home);
+    const joined = $derived(profile.createdAt ? new Date(profile.createdAt) : null);
+    const icon = $derived(
+        own && $currentUser?.avatar ? getFileURL($currentUser, $currentUser.avatar, "300x300") : profile.icon
     );
+    const links = $derived([
+        { text: $_(own ? "my-profile" : "profile"), href: home, icon: User },
+        { text: own ? $_("my-trails") : $_("trail", { values: { n: 2 } }), href: `${home}/trails`, icon: Route },
+        { text: $_("statistics"), href: `${home}/stats`, icon: Chart },
+    ]);
+    const title = $derived(links.find((link) => link.href === page.url.pathname)?.text ?? $_(page.params.type ?? "profile"));
+    let followLoading = $state(false);
 
     async function follow() {
-        if (!$currentUser) {
-            return;
-        }
+        if (!$currentUser || followLoading || own) return;
         followLoading = true;
-
-        if (data.follow) {
-            await follows_delete(data.follow);
-        } else {
-            await follows_create(data.profile.id);
+        try {
+            if (data.follow) await follows_delete(data.follow);
+            else await follows_create(profile.id);
+            await refreshAll();
+        } catch {
+            show_toast({ type: "error", icon: "close", text: $_("personal-follow-error") });
+        } finally {
+            followLoading = false;
         }
-        await refreshAll();
-        followLoading = false;
     }
 </script>
 
 <MetaTags
-    title={`${$_("profile")} | wanderer`}
+    title={`${title} · ${profile.username} · VoyageTrack`}
     openGraph={{
-        title: data.profile.username,
-        description: data.profile.bio,
-        url: `${page.url.origin}/profile/@${data.profile.preferredUsername}`,
+        title: profile.username,
+        description: profile.bio,
+        url: `${page.url.origin}${home}`,
         type: "profile",
-        profile: {
-            username: data.profile.preferredUsername,
-        },
+        profile: { username: profile.preferredUsername },
         images: [
             {
                 url:
-                    data.profile.icon ||
-                    `https://api.dicebear.com/7.x/initials/svg?seed=${data.profile.preferredUsername}&backgroundType=gradientLinear`,
+                    profile.icon ||
+                    `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(profile.preferredUsername)}&backgroundType=gradientLinear`,
             },
         ],
     }}
 />
 
-<div
-    class="grid grid-cols-1 md:grid-cols-[356px_minmax(0,_1fr)] gap-6 max-w-6xl mx-4 md:mx-auto items-start"
->
-    <div class="border border-input-border rounded-xl md:sticky top-8 md:ml-6">
-        {#if data.profile}
-            <div class="flex items-center gap-x-6 px-6 mt-6">
-                <img
-                    class="rounded-full w-16 aspect-square overflow-hidden shrink-0"
-                    src={data.profile.icon ||
-                        `https://api.dicebear.com/7.x/initials/svg?seed=${data.profile.preferredUsername}&backgroundType=gradientLinear`}
-                    alt={$_("avatar")}
-                />
-                <div>
-                    <h4 class="text-2xl font-semibold col-start-2">
-                        {data.profile.username ?? "?"}
-                    </h4>
-                    <p class="text-sm text-gray-500 mb-4 break-all">
-                        {data.profile.acct}
+{#snippet identity()}
+    <Card.Root>
+        <Card.Content class="flex flex-wrap items-center gap-x-5 gap-y-4 py-1 sm:px-6 sm:py-2">
+            <Avatar.Root class="size-16 sm:size-20">
+                {#if icon}<Avatar.Image src={icon} alt={$_("avatar")} />{/if}
+                <Avatar.Fallback class="bg-accent text-2xl font-semibold text-accent-foreground">
+                    {profile.preferredUsername.slice(0, 2).toUpperCase()}
+                </Avatar.Fallback>
+            </Avatar.Root>
+            <div class="min-w-0 flex-1 space-y-1 wrap-anywhere">
+                {#if own}<h2 class="text-2xl font-semibold">{profile.username}</h2>{:else}<h1 class="text-2xl font-semibold">
+                        {profile.username}
+                    </h1>{/if}
+                <p class="text-muted-foreground">{profile.acct}</p>
+                {#if joined && !Number.isNaN(joined.valueOf())}
+                    <p class="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+                        <Calendar class="size-4" />{$_("joined")}
+                        {joined.toLocaleDateString($locale ?? undefined, { dateStyle: "medium", timeZone: "UTC" })}
                     </p>
-                </div>
+                {/if}
             </div>
-        {/if}
-        <div class="px-6 mb-4">
-            <p class="text-sm">
-                <span class="text-gray-500">{$_("joined")}:</span>
-                {new Date(data.profile.createdAt ?? "").toLocaleDateString(
-                    $locale ?? undefined,
-                    {
-                        month: "2-digit",
-                        day: "2-digit",
-                        year: "numeric",
-                        timeZone: "UTC",
-                    },
-                )}
-            </p>
-        </div>
-        {#if data.profile.error}
-            <p class="px-6 py-4 text-xs bg-red-200">
-                <span class="font-semibold">{data.profile.acct}</span>
-                {$_("profile-cached-data")}
-            </p>
-        {/if}
-        <hr class="mb-4 border-input-border" />
-        <div class="flex gap-x-6 items-center text-sm px-6">
-            <a
-                class:font-bold={page.url.pathname.endsWith("followers")}
-                href="/profile/{data.profile.acct}/users/followers"
-            >
-                <p class="font-semibold">{data.profile.followers}</p>
-                <p>{$_("followers")}</p>
-            </a>
-            <a
-                class:font-bold={page.url.pathname.endsWith("following")}
-                href="/profile/{data.profile.acct}/users/following"
-            >
-                <p class="font-semibold">{data.profile.following}</p>
-                <p>{$_("following")}</p>
-            </a>
-            {#if !data.isOwnProfile && data.user}
-                <div class="px-6 mt-2">
-                    <Button
-                        loading={followLoading}
-                        disabled={followLoading}
-                        primary={!data.follow}
-                        secondary={!!data.follow}
-                        icon={data.follow ? "check" : ""}
-                        onclick={() => follow()}
+            <div class="flex items-center justify-around gap-2 max-sm:w-full sm:gap-5">
+                {#each ["following", "followers"] as type, index}
+                    {#if index}<Separator orientation="vertical" class="data-vertical:h-9" />{/if}
+                    <a
+                        class="min-w-20 rounded-lg px-2 py-1 text-center hover:bg-muted focus-visible:outline-primary aria-[current=page]:text-accent-foreground"
+                        href={`${home}/users/${type}`}
+                        aria-current={page.params.type === type ? "page" : undefined}
                     >
-                        {#if data.follow}
-                            {data.follow.status == "accepted"
-                                ? $_("following")
-                                : $_("follow-request-pending")}
-                        {:else}
-                            {$_("follow")}
-                        {/if}
-                    </Button>
-                </div>
-            {/if}
-        </div>
-
-        <hr class="mt-4 border-input-border" />
-
-        <div class="mt-6 mb-4">
-            {#each profileLinks as link, i}
-                <a
-                    class="block mx-4 px-4 py-3 my-1 cursor-pointer hover:bg-menu-item-background-hover focus:bg-menu-item-background-focus transition-colors rounded-md"
-                    class:bg-menu-item-background-hover={i == activeIndex}
-                    href={link.value}
-                    ><i class="fa fa-{link.icon} mr-2"></i>{link.text}</a
-                >
-            {/each}
-        </div>
-        {#if data.isOwnProfile}
-            <div class="px-4 mb-4 flex flex-col gap-2">
-                <button
-                    class="btn-secondary basis-full"
-                    onclick={() => profileShareModal?.openModal()}
-                    >{$_("share-profile")}</button
-                >
-                <a
-                    class="btn-secondary text-center basis-full"
-                    href="/settings/profile">{$_("settings")}</a
-                >
+                        <span class="block text-2xl font-semibold tabular-nums">
+                            {type === "following" ? profile.following : profile.followers}
+                        </span>
+                        <span class="text-muted-foreground">{$_(type)}</span>
+                    </a>
+                {/each}
             </div>
-            <ProfileShareModal bind:this={profileShareModal}
-            ></ProfileShareModal>
+            {#if !own && data.user}
+                <Button
+                    onclick={follow}
+                    variant={data.follow ? "outline" : "default"}
+                    disabled={followLoading}
+                    class="max-sm:w-full"
+                >
+                    {#if data.follow}<Check />{$_(
+                            data.follow.status === "accepted" ? "following" : "follow-request-pending"
+                        )}
+                    {:else}<UserPlus />{$_("follow")}{/if}
+                </Button>
+            {/if}
+        </Card.Content>
+        {#if overview}
+            <Separator />
+            <Card.Content class="space-y-2 sm:px-6">
+                <h2 class="text-base font-semibold">{$_("personal-about")}</h2>
+                {#if profile.bio}
+                    <div class="prose max-w-none wrap-anywhere dark:prose-invert">{@html sanitizeHTML(profile.bio)}</div>
+                {:else if own}
+                    <Button variant="link" class="px-0" href="/settings/profile"><Edit />{$_("add-bio")}</Button>
+                {:else}
+                    <p class="text-muted-foreground">
+                        {$_("empty-bio", { values: { username: profile.preferredUsername } })}
+                    </p>
+                {/if}
+            </Card.Content>
         {/if}
-    </div>
-    <div class="md:mr-6">
-        {@render children?.()}
-    </div>
-</div>
+        {#if profile.error}
+            <Card.Content><Alert variant="destructive">{profile.acct} {$_("profile-cached-data")}</Alert></Card.Content>
+        {/if}
+    </Card.Root>
+{/snippet}
+
+{#if own && page.route.id === "/profile/[handle]/trails/publish/[id]"}
+    {@render children()}
+{:else if own}
+    <header class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-3xl font-semibold tracking-tight">{title}</h1>
+        {#if overview}
+            <div class="flex flex-wrap gap-2">
+                <ProfileShareModal url={`${page.url.origin}${home}`} />
+                <Button href="/settings/profile"><Edit />{$_("edit-profile")}</Button>
+            </div>
+        {/if}
+    </header>
+    {#if overview}{@render identity()}{/if}
+    {@render children()}
+{:else}
+    <main class="min-h-[calc(100svh-var(--app-header-height))] border-t border-border bg-workspace text-foreground">
+        <div class="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-8">
+            {@render identity()}
+            <nav aria-label={$_("profile")} class="flex flex-wrap gap-1">
+                {#each links as link (link.href)}
+                    {@const active = page.url.pathname === link.href}
+                    <Button
+                        href={link.href}
+                        variant={active ? "secondary" : "ghost"}
+                        aria-current={active ? "page" : undefined}
+                    >
+                        <link.icon />{link.text}
+                    </Button>
+                {/each}
+            </nav>
+            {@render children()}
+        </div>
+    </main>
+{/if}

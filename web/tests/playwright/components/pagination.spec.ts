@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Page } from '../fixtures';
 import { buildPaginationFixture, mountPaginationFixture } from './pagination-fixture';
 
@@ -11,7 +12,7 @@ async function expectTrails(page: Page, first: number, count: number) {
     );
 }
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(dev ? 'development' : 'production', () => {
         let bundle: string;
         const runtimeErrors: string[] = [];
@@ -37,7 +38,7 @@ for (const dev of [true, false]) {
 
         test('updates profile page count and loading when changing items per page', async ({ page }) => {
             const { requests, response } = await mountPaginationFixture(page, bundle);
-            await expect(page.getByRole('button', { name: '10', exact: true }).first()).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Page 10', exact: true }).first()).toBeVisible();
 
             let release!: () => void;
             response.gate = new Promise<void>(resolve => { release = resolve; });
@@ -50,10 +51,10 @@ for (const dev of [true, false]) {
                 release();
             }
             await expectTrails(page, 1, 96);
-            await expect(page.getByRole('button', { name: '10', exact: true })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: '3', exact: true })).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Page 10', exact: true })).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Page 3', exact: true })).toHaveCount(0);
 
-            await page.getByRole('button', { name: '2', exact: true }).first().click();
+            await page.getByRole('button', { name: 'Page 2', exact: true }).first().click();
             await expectTrails(page, 97, 24);
             expect(requests.at(-1)).toEqual({ page: 2, items: 96 });
         });
@@ -62,10 +63,10 @@ for (const dev of [true, false]) {
             const { response } = await mountPaginationFixture(page, bundle);
             response.total = 24;
             await page.getByRole('button', { name: 'change-sort-order', exact: true }).click();
-            await expect(page.getByRole('button', { name: '10', exact: true })).toHaveCount(0);
-            await page.getByRole('button', { name: '2', exact: true }).first().click();
+            await expect(page.getByRole('button', { name: 'Page 10', exact: true })).toHaveCount(0);
+            await page.getByRole('button', { name: 'Page 2', exact: true }).first().click();
             await expectTrails(page, 13, 12);
-            await expect(page.getByRole('button', { name: '3', exact: true })).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Page 3', exact: true })).toHaveCount(0);
         });
 
         for (const [from, oldSize, to, newSize] of [
@@ -74,7 +75,7 @@ for (const dev of [true, false]) {
         ] as const) {
             test(`reloads page one when switching ${from} ${oldSize} to ${to} ${newSize}`, async ({ page }) => {
                 const { requests } = await mountPaginationFixture(page, bundle, from, oldSize);
-                await page.getByRole('button', { name: '2', exact: true }).first().click();
+                await page.getByRole('button', { name: 'Page 2', exact: true }).first().click();
                 await expectTrails(page, oldSize + 1, oldSize);
                 const beforeSwitch = requests.length;
 
@@ -84,7 +85,7 @@ for (const dev of [true, false]) {
                 expect(await page.evaluate(() => localStorage.getItem('paginationItems'))).toBe(String(newSize));
                 const firstPage = await page.getByTestId('trail-id').allTextContents();
 
-                await page.getByRole('button', { name: '2', exact: true }).first().click();
+                await page.getByRole('button', { name: 'Page 2', exact: true }).first().click();
                 await expectTrails(page, newSize + 1, newSize);
                 const secondPage = await page.getByTestId('trail-id').allTextContents();
                 expect([...firstPage, ...secondPage]).toEqual(
@@ -95,7 +96,7 @@ for (const dev of [true, false]) {
 
         test('keeps the current page when switching list and table with the same size', async ({ page }) => {
             const { requests } = await mountPaginationFixture(page, bundle, 'list', 25);
-            await page.getByRole('button', { name: '2', exact: true }).first().click();
+            await page.getByRole('button', { name: 'Page 2', exact: true }).first().click();
             await expectTrails(page, 26, 25);
             const beforeSwitch = requests.length;
 

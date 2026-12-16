@@ -20,17 +20,16 @@ Unit tests must verify stable order, duplicate/missing/private/unreadable filter
 ## Maintenance
 Follow `docs/homepage-featured-trails.md` to add, replace, reorder and remove entries. An empty list remains honest until real public content is selected.
 
-## Approved monochrome layout (2026-10-31)
-The homepage follows the approved black/white design with smaller typography: hero48px desktop/32px mobile, section28/22, card18, existing body15/16 and mobile input/control geometry preserved. Use existing typography tokens, not root zoom. Hero illustration remains naturally colored; UI chrome/tokens are neutral black/white/gray.
+## Public layout (2026-12-15)
 
-`+layout.svelte` scopes `.homepage-shell` and NavBar/Footer home variants by the pathname. Do not alter global theme or other-page branding/layout. The home header/footer use the native VoyageTrack wordmark, compact navigation and footer; language/theme/auth/dashboard capabilities remain available.
+The public sidebar links to the homepage, public plaza and map. Authorized users
+open `/admin` from the avatar menu on desktop and mobile. The homepage never
+renders publishing, review or curation controls. The orange theme is shared
+across the public and management shells, including light and dark mode.
 
-Place FloatingIsland inside the right hero slot, following its contained-scene contract. Featured cards occupy3 columns at desktop,2 at tablet,1 at mobile. An empty live list is a designed honest empty state, never the image mockup's fabricated route examples. The gray native-SVG invitation holds the existing sanitized administrator About content, anchors#about/#get-started and appropriate auth action. No generated entire-UI raster is used in the page and no extra animation clock is introduced.
-
-Browser validation checks desktop/mobile alignment, three-column actual card fixtures, compact typography, monochrome light/dark controls and theme isolation after leaving home. Retain the default header80px/mobile72px and logo direct-child anchor structure used by navigation tests.
-
-### Scoped color and stacking lessons
-When overriding raw RGB tokens inside `.homepage-shell`, also redeclare their `--color-*` Tailwind aliases in that scope. Aliases declared on the root resolve there before inheritance; testing only raw variables or custom hero buttons misses old theme colors in `bg-background`, `bg-input-background` and header login utilities. Verify actual computed header/input/button colors in both themes and keep the inversion's label contrast.
+Keep the existing floating island in the desktop hero. Featured cards use
+three columns on desktop, two on tablet and one on mobile. Verify current
+public records, media fallbacks, type scaling and contrast in both themes.
 
 The hero establishes isolation so its copy/controls do not compete at the same root z-index as the sticky header. Test scrolling the headline beneath the header and `elementFromPoint` hit ownership. The small eyebrow uses at least `.60` foreground alpha against the white surface (about4.69:1), preserving readable contrast after typography is reduced.
 

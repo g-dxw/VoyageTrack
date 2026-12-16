@@ -1,7 +1,5 @@
 import type { TrailFilter } from "#lib/models/trail.ts";
 import { categories_index } from "#lib/stores/category_store.ts";
-import { category_preferences_index } from "#lib/stores/category_preference_store.ts";
-import { subcategory_preferences_index } from "#lib/stores/subcategory_preference_store.ts";
 import { subcategories_index } from "#lib/stores/subcategory_store.ts";
 import { trails_get_filter_values } from "#lib/stores/trail_store.ts";
 import { normalizeCategoryName } from "#lib/util/category_util.ts";
@@ -70,8 +68,6 @@ export async function loadTrailSearch(url: URL, fetch: typeof globalThis.fetch) 
         }
     }
 
-    await category_preferences_index(fetch)
-    await subcategory_preferences_index(fetch)
 
     return {
         categories,

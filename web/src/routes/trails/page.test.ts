@@ -13,7 +13,7 @@ describe("public plaza list", () => {
             page: 1, perPage: 12, totalItems: 12, totalPages: 1,
             items: [...trails, { id: "private", public: false, name: "Shared only" }],
         }));
-        const result = await load({ url: new URL("https://example.test/trails"), fetch } as unknown as Parameters<typeof load>[0]);
+        const result = await load({ url: new URL("https://example.test/trails"), fetch, parent: async () => ({ siteSettings: {categories:{categories:[]}} }) } as unknown as Parameters<typeof load>[0]);
         expect(fetch).toHaveBeenCalledTimes(1);
         const url = new URL(String(fetch.mock.calls[0][0]), "https://example.test");
         expect(url.pathname).toBe("/api/v1/trail");

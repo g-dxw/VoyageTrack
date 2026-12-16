@@ -6,6 +6,9 @@ const optional = (value: string | undefined) => value;
 
 export const variables = defineEnvVars({
 	ORIGIN: { schema: optional },
+	VOYAGETRACK_2BULU_PYTHON: { schema: optional },
+	VOYAGETRACK_2BULU_NODE: { schema: optional },
+	VOYAGETRACK_2BULU_PROXY: { schema: optional },
 	MEILI_URL: { schema: optional },
 	BODY_SIZE_LIMIT: { schema: optional },
 	POCKETBASE_PROXY_SECRET: { schema: optional },
@@ -23,6 +26,7 @@ export const variables = defineEnvVars({
 	PUBLIC_DISABLE_SIGNUP: { public: true, schema: optional },
 	PUBLIC_IS_DEMO: { public: true, schema: optional },
 	PUBLIC_PRIVATE_INSTANCE: { public: true, schema: optional },
-	PUBLIC_TIANDITU_KEY: { public: true, schema: optional },
+	// Legacy deployment variable; the tile proxy is the only consumer.
+	PUBLIC_TIANDITU_KEY: { schema: optional },
 	PUBLIC_MAP_MAX_POLYLINES: { public: true, schema: optional }
 });

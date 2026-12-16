@@ -1,10 +1,14 @@
-import { ORIGIN } from '$app/env/private';
-import type { RequestEvent } from '@sveltejs/kit';
-import { ClientResponseError } from 'pocketbase';
+import { ORIGIN } from "$app/env/private";
+import type { RequestEvent } from "@sveltejs/kit";
+import { ClientResponseError } from "pocketbase";
 
-import type { Comment } from '#lib/models/comment.ts';
-import { isRemoteHandle } from '#lib/util/activitypub_util.ts';
-import { handleError } from '#lib/util/api_util.ts';
+import type { Follow } from "#lib/models/follow.ts";
+import { RecordListOptionsSchema } from "#lib/models/api/base_schema.ts";
+import { getActorResponseForHandle } from "#lib/util/activitypub_server_util.ts";
+import { isRemoteHandle } from "#lib/util/activitypub_util.ts";
+import { handleError } from "#lib/util/api_util.ts";
+
+const headers = { "Cache-Control": "private, no-store", Vary: "Cookie, Authorization" };
 
 /**
  * @swagger
@@ -56,15 +60,45 @@ import { handleError } from '#lib/util/api_util.ts';
  */
 export async function GET(event: RequestEvent) {
     try {
-        if (!event.locals.user && isRemoteHandle(event.params.handle!, ORIGIN!)) {
+        const handle = event.params.handle!;
+        const remote = isRemoteHandle(handle, ORIGIN!);
+        if (remote && !event.locals.user) {
             throw new ClientResponseError({ status: 401, response: { message: "Unauthorized" } });
         }
-        let comments: Comment = await event.locals.pb.send(`/remote/profile/${event.params.handle}/follows?` + event.url.searchParams, {
-            method: "GET",
-            fetch: event.fetch,
-        })
-        return Response.json(comments)
+        if (!remote) {
+            // Local profiles should not require a public network round-trip back to this server.
+            // Use the caller's PocketBase rules, just like the local ActivityPub collections.
+            const { actor } = await getActorResponseForHandle(event, handle);
+            if (actor.is_local && actor.id) {
+                const { page = 1 } = RecordListOptionsSchema.pick({ page: true }).parse(
+                    Object.fromEntries(event.url.searchParams)
+                );
+                const following = event.url.searchParams.get("type") === "following";
+                const owner = following ? "follower" : "followee";
+                const peer = following ? "followee" : "follower";
+                const result = await event.locals.pb.collection("follows").getList<Follow>(Math.max(1, page), 10, {
+                    filter: event.locals.pb.filter(`${owner}={:id} && status='accepted'`, { id: actor.id }),
+                    sort: "-created,id",
+                    expand: peer,
+                });
+                const items = result.items.flatMap((row) => {
+                    const person = row.expand?.[peer];
+                    if (!person) return [];
+                    const { id, username, preferred_username, domain, icon, is_local } = person;
+                    return [{ id, username, preferred_username, domain, icon, is_local }];
+                });
+                return Response.json({ ...result, items }, { headers });
+            }
+        }
+        const follows = await event.locals.pb.send(
+            `/remote/profile/${encodeURIComponent(handle)}/follows?` + event.url.searchParams,
+            {
+                method: "GET",
+                fetch: event.fetch,
+            }
+        );
+        return Response.json(follows, { headers });
     } catch (e) {
-        return handleError(e)
+        return handleError(e);
     }
 }

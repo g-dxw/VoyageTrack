@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { IntlMessageFormat } from "intl-messageformat";
 import { describe, expect, it } from "vitest";
 import en from "./locales/en.json";
+import ja from "./locales/ja.json";
 import zh from "./locales/zh.json";
+import zhHant from "./locales/zh-Hant.json";
 import { defaultMapState } from "#lib/vendor/maplibre-layer-manager/layers.ts";
 
 function flatten(messages: Record<string, unknown>, prefix = ""): Record<string, string> {
@@ -36,21 +38,28 @@ function argumentsOf(message: string, language: string): string[] {
 const english = flatten(en);
 const chinese = flatten(zh);
 
-describe("Chinese translation completeness", () => {
+describe.each([
+    { language: "zh", messages: chinese },
+    { language: "zh-Hant", messages: flatten(zhHant) },
+    { language: "ja", messages: flatten(ja) },
+])("$language translation completeness", ({ language, messages }) => {
     it("covers the complete English catalog without empty or untranslated English values", () => {
-        expect(Object.keys(chinese).sort()).toEqual(Object.keys(english).sort());
-        for (const [key, value] of Object.entries(chinese)) {
+        expect(Object.keys(messages).sort()).toEqual(Object.keys(english).sort());
+        const script = language === "ja" ? /[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u : /\p{Script=Han}/u;
+        for (const [key, value] of Object.entries(messages)) {
             expect(value.trim(), key).not.toBe("");
-            expect(value, key).toMatch(/\p{Script=Han}/u);
+            expect(value, key).toMatch(script);
         }
     });
 
     it("keeps every message parseable and preserves ICU interpolation arguments", () => {
         for (const [key, value] of Object.entries(english)) {
-            expect(argumentsOf(chinese[key], "zh"), key).toEqual(argumentsOf(value, "en"));
+            expect(argumentsOf(messages[key], language), key).toEqual(argumentsOf(value, "en"));
         }
     });
+});
 
+describe("application translation keys", () => {
     it("covers dynamic map overlay and point-of-interest labels", () => {
         const keys = [
             ...Object.keys(defaultMapState.overlays),

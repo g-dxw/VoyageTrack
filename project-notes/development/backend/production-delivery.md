@@ -21,6 +21,9 @@ Use this guide for changes to `.github/workflows/`, `deploy/`, production image 
 - `main` is production-only. Pull requests into `main` must originate from the repository's own `dev` branch. Required checks are `check-source`, `db-test`, `deployment-contracts`, and `test`; branch protection must require a pull request, strict checks, resolved conversations, administrator enforcement, and forbid force pushes and deletion.
 - A push to `main` may deploy only that exact SHA. Manual workflow dispatch must resolve `refs/heads/main`, never an arbitrary ref.
 - The deploy workflow must wait for successful `go.yml` and `web.yaml` push runs for the same `main` SHA before building release images.
+- The development workflow scopes checks to changed files (`.github/ci_scope.py`). `dev` pushes use quick checks; `dev` PRs add the relevant Go tests, plugin builds and cross-service browser checks. See `deploy/README.md` for local commands.
+- PRs targeting `main` and `main` pushes bypass the scope filter. `test` requires OpenAPI validation, types, units, production-mode Playwright components, authenticated flows and publication acceptance. Only `main` writes shared CI image caches; deployment still builds and labels the exact release after the gate.
+- On these release runs `db-test` requires formatting, vet, plugin checks and both halves of the Go suite. The two runners apply `-run` and `-skip` to the same top-level pattern; together they cover all packages and tests. Local `make db-test` runs the complete suite.
 - Go, Node, TinyGo, OpenAPI generation, Docker builds, and image publication run in GitHub Actions. Production may pull only those prebuilt artifacts through the configured mainland GHCR mirrors, retag them to canonical names, and run Compose; it must not clone source, compile code, or run `docker build`.
 - Production images are `linux/amd64`, immutable by SHA tag, and must carry a revision label equal to the requested release. The server must reject a tag whose label does not match.
 - GHCR images must be anonymously readable. CI must test anonymous manifest access before SSH because the server intentionally has no long-lived registry credential.
@@ -43,7 +46,8 @@ Use this guide for changes to `.github/workflows/`, `deploy/`, production image 
 | SHA/tag format is invalid | Exit with usage/configuration error before mutation |
 | Anonymous GHCR pull fails | Stop before SSH and explain that both packages must be public |
 | Direct GHCR downloads are unavailable or unreliable | Pull the public artifacts through the configured mainland mirrors, retag them canonically, and validate revision labels; do not add server-side builds |
-| Image revision label differs from requested SHA | Reject the candidate before stopping the running release |
+| Image revision or platform differs from requested SHA and `linux/amd64` | Do not reuse it; reject a mismatched mirror result before stopping the running release |
+| Parallel pull fails or exceeds the shared 35-minute budget | Exit before stopping writers, release the lock, and allow a retry to reuse verified SHA images |
 | Required secret is absent or malformed | Fail before pulling/stopping services |
 | Managed path is a symlink or resolves elsewhere | Refuse deployment or restore |
 | Candidate fails after writers stop | Stop candidate writers, restore prior data and image, then verify the prior release |

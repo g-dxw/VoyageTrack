@@ -1117,7 +1117,7 @@ as bool?,
 /// @nodoc
 mixin _$Settings {
 
- String? get id; String? get unit; Language? get language; String? get bio; SettingsLocation? get location; String? get user; SettingsPrivacy? get privacy; Map<String, NotificationPreference>? get notifications; Behavior? get behavior;
+ String? get id; String? get unit;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue, includeIfNull: false) Language? get language; String? get bio; SettingsLocation? get location; String? get user; SettingsPrivacy? get privacy; Map<String, NotificationPreference>? get notifications; Behavior? get behavior;
 /// Create a copy of Settings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1155,7 +1155,7 @@ abstract mixin class $SettingsCopyWith<$Res>  {
   factory $SettingsCopyWith(Settings value, $Res Function(Settings) _then) = _$SettingsCopyWithImpl;
 @useResult
 $Res call({
- String? id, String? unit, Language? language, String? bio, SettingsLocation? location, String? user, SettingsPrivacy? privacy, Map<String, NotificationPreference>? notifications, Behavior? behavior
+ String? id, String? unit,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue, includeIfNull: false) Language? language, String? bio, SettingsLocation? location, String? user, SettingsPrivacy? privacy, Map<String, NotificationPreference>? notifications, Behavior? behavior
 });
 
 
@@ -1304,7 +1304,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? id,  String? unit,  Language? language,  String? bio,  SettingsLocation? location,  String? user,  SettingsPrivacy? privacy,  Map<String, NotificationPreference>? notifications,  Behavior? behavior)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? id,  String? unit, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue, includeIfNull: false)  Language? language,  String? bio,  SettingsLocation? location,  String? user,  SettingsPrivacy? privacy,  Map<String, NotificationPreference>? notifications,  Behavior? behavior)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Settings() when $default != null:
 return $default(_that.id,_that.unit,_that.language,_that.bio,_that.location,_that.user,_that.privacy,_that.notifications,_that.behavior);case _:
@@ -1325,7 +1325,7 @@ return $default(_that.id,_that.unit,_that.language,_that.bio,_that.location,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? id,  String? unit,  Language? language,  String? bio,  SettingsLocation? location,  String? user,  SettingsPrivacy? privacy,  Map<String, NotificationPreference>? notifications,  Behavior? behavior)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? id,  String? unit, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue, includeIfNull: false)  Language? language,  String? bio,  SettingsLocation? location,  String? user,  SettingsPrivacy? privacy,  Map<String, NotificationPreference>? notifications,  Behavior? behavior)  $default,) {final _that = this;
 switch (_that) {
 case _Settings():
 return $default(_that.id,_that.unit,_that.language,_that.bio,_that.location,_that.user,_that.privacy,_that.notifications,_that.behavior);case _:
@@ -1345,7 +1345,7 @@ return $default(_that.id,_that.unit,_that.language,_that.bio,_that.location,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? id,  String? unit,  Language? language,  String? bio,  SettingsLocation? location,  String? user,  SettingsPrivacy? privacy,  Map<String, NotificationPreference>? notifications,  Behavior? behavior)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? id,  String? unit, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue, includeIfNull: false)  Language? language,  String? bio,  SettingsLocation? location,  String? user,  SettingsPrivacy? privacy,  Map<String, NotificationPreference>? notifications,  Behavior? behavior)?  $default,) {final _that = this;
 switch (_that) {
 case _Settings() when $default != null:
 return $default(_that.id,_that.unit,_that.language,_that.bio,_that.location,_that.user,_that.privacy,_that.notifications,_that.behavior);case _:
@@ -1360,12 +1360,12 @@ return $default(_that.id,_that.unit,_that.language,_that.bio,_that.location,_tha
 @JsonSerializable()
 
 class _Settings implements Settings {
-  const _Settings({this.id, this.unit, this.language, this.bio, this.location, this.user, this.privacy,  Map<String, NotificationPreference>? notifications, this.behavior}): _notifications = notifications;
+  const _Settings({this.id, this.unit, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue, includeIfNull: false) this.language, this.bio, this.location, this.user, this.privacy,  Map<String, NotificationPreference>? notifications, this.behavior}): _notifications = notifications;
   factory _Settings.fromJson(Map<String, dynamic> json) => _$SettingsFromJson(json);
 
 @override final  String? id;
 @override final  String? unit;
-@override final  Language? language;
+@override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue, includeIfNull: false) final  Language? language;
 @override final  String? bio;
 @override final  SettingsLocation? location;
 @override final  String? user;
@@ -1416,7 +1416,7 @@ abstract mixin class _$SettingsCopyWith<$Res> implements $SettingsCopyWith<$Res>
   factory _$SettingsCopyWith(_Settings value, $Res Function(_Settings) _then) = __$SettingsCopyWithImpl;
 @override @useResult
 $Res call({
- String? id, String? unit, Language? language, String? bio, SettingsLocation? location, String? user, SettingsPrivacy? privacy, Map<String, NotificationPreference>? notifications, Behavior? behavior
+ String? id, String? unit,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue, includeIfNull: false) Language? language, String? bio, SettingsLocation? location, String? user, SettingsPrivacy? privacy, Map<String, NotificationPreference>? notifications, Behavior? behavior
 });
 
 

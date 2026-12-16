@@ -12,6 +12,7 @@ import type { Actor } from '#lib/models/activitypub/actor.ts'
 import { LOCALE_COOKIE_NAME, resolveLocalePreference } from '#lib/i18n/preference.ts'
 import { handleError } from '#lib/util/api_util.ts'
 import { apiErrorsAsJson, isApiRequest } from '#lib/server/api_errors.ts'
+import { requireSiteAdmin } from '#lib/server/site_settings.ts'
 import { requireOperationsRole } from '#lib/server/operations.ts'
 import { clientAddress, publicOrigin, settleOnAbort } from '#lib/server/http.ts'
 import { limitRequestBodies } from '#lib/server/request_body.ts'
@@ -139,7 +140,7 @@ const auth: Handle = async ({ event, resolve }) => {
         throw error(500, "Failed to verify API token " + e)
       }
 
-    } else if (url.pathname.startsWith("/api/v1/operations/")) {
+    } else if (url.pathname.startsWith("/api/v1/operations/") || url.pathname === "/api/v1/trail/import/2bulu") {
       // Operations clients may use a native PocketBase user JWT. Verify it
       // before permissions/search lookup; do not trust a decoded JWT record or
       // fall back to a browser cookie when an explicit bearer is rejected.
@@ -167,8 +168,9 @@ const auth: Handle = async ({ event, resolve }) => {
 
   // Phase-one authoring uses versioned operations endpoints. Go also guards
   // native collection APIs and custom service entrypoints.
-  // Conversion only transcodes an upload. Its handler still requires authentication.
-  const convertOnly = event.request.method === "POST" && url.pathname === "/api/v1/trail/convert";
+  // These two authenticated conversions return a file and never write a trail.
+  const convertOnly = event.request.method === "POST" &&
+    (url.pathname === "/api/v1/trail/convert" || url.pathname === "/api/v1/trail/import/2bulu");
   if (!convertOnly && !["GET", "HEAD", "OPTIONS"].includes(event.request.method) &&
       /^\/api\/v1\/(?:trail(?:\/|$)|trail-merge(?:\/|$)|waypoint(?:\/|$)|summit-log(?:\/|$)|trail-like(?:\/|$)|trail-share(?:\/|$)|trail-link-share(?:\/|$)|comment(?:\/|$))/.test(url.pathname)) {
     return Response.json({ message: pb.authStore.record ? "operations_legacy_write_disabled" : "operations_auth_required" }, {
@@ -272,8 +274,16 @@ const auth: Handle = async ({ event, resolve }) => {
   }
   event.locals.settings = settings
 
-  if (/^\/settings\/(?:plugins|maintenance)(?:\/|$)/.test(url.pathname)) {
+  const legacyTool = url.pathname.replace(/\/$/, "");
+  const siteSection = legacyTool.match(/^\/settings\/(map|search|categories)$/)?.[1];
+  if (siteSection) {
+    await requireSiteAdmin(event, true);
+    redirect(303, `/admin/settings/${siteSection}${url.search}`);
+  }
+  if (legacyTool === "/settings/plugins" || legacyTool === "/settings/maintenance/similar-trails") {
     await requireOperationsRole(event, "operator");
+    const target = legacyTool === "/settings/plugins" ? "/admin/plugins" : "/admin/similar-trails";
+    redirect(303, target + url.search);
   }
 
   if (url.pathname === "/dashboard" || /^\/trail\/edit(?:\/|$)/.test(url.pathname) || url.pathname === "/settings/export") {

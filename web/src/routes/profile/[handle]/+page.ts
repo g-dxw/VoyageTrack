@@ -1,10 +1,11 @@
 import type { ListFilter } from "#lib/models/list.ts";
 import { profile_lists_index, profile_feed_index } from "#lib/stores/profile_store.ts";
-import { error, type Load } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
+import type { PageLoad } from "./$types";
 
-export const load: Load = async ({ params, fetch, parent }) => {
+export const load: PageLoad = async ({ params, fetch }) => {
     if (!params.handle) {
-        error(404, "Not found")
+        error(404, "Not found");
     }
 
     const filter: ListFilter = {
@@ -16,14 +17,10 @@ export const load: Load = async ({ params, fetch, parent }) => {
         sortOrder: "+",
     };
 
-
-    try {
-        const lists = await profile_lists_index(params.handle, filter, 1, 6, fetch)
-        const feed = await profile_feed_index(params.handle, 1, 10, fetch);
-        return { lists: lists.items, feed }
-    } catch(e) {
-        return {lists: [], feed: {items: [], page: 1, perPage: 1, totalItems: 0, totalPages: 0}}
-    } 
-    
-    
+    // A list search outage must not hide the profile's activity (or vice versa).
+    const [lists, feed] = await Promise.all([
+        profile_lists_index(params.handle, filter, 1, 6, fetch).catch(() => null),
+        profile_feed_index(params.handle, 1, 10, fetch).catch(() => null),
+    ]);
+    return { lists: lists?.items ?? null, feed };
 };

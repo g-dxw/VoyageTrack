@@ -1,137 +1,77 @@
 <script lang="ts">
-    import Modal from "#lib/components/base/modal.svelte";
     import { _ } from "svelte-i18n";
-    import TextField from "../base/text_field.svelte";
-    import { validator } from "#lib/vendor/felte-validator-zod/index.ts";
-    import { createForm } from "felte";
     import { z } from "zod";
+    import Lock from "@lucide/svelte/icons/lock-keyhole";
+    import * as Dialog from "#lib/components/ui/dialog/index.ts";
+    import * as Field from "#lib/components/ui/field/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import { Input } from "#lib/components/ui/input/index.ts";
+    import { translateValidationError } from "#lib/util/validation_i18n.ts";
 
-    interface Props {
-        onsave?: (data: {
-            oldPassword: string;
-            password: string;
-            passwordConfirm: string;
-        }) => void;
+    const password = z.string().min(8).max(72);
+    const schema = z
+        .object({ oldPassword: password, password, passwordConfirm: password })
+        .refine((d) => d.password === d.passwordConfirm, { message: "passwords-must-match", path: ["passwordConfirm"] });
+    type Credentials = z.infer<typeof schema>;
+    const fields = [
+        { name: "oldPassword", label: "current-password", autocomplete: "current-password" },
+        { name: "password", label: "new-password", autocomplete: "new-password" },
+        { name: "passwordConfirm", label: "password-confirm", autocomplete: "new-password" },
+    ] as const;
+    let { onsave }: { onsave: (data: Credentials) => Promise<boolean> } = $props();
+    let open = $state(false);
+    let saving = $state(false);
+    let errors = $state<Partial<Record<keyof Credentials, string[]>>>({});
+
+    async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+        event.preventDefault();
+        if (saving) return;
+        const result = schema.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
+        if (!result.success) {
+            errors = result.error.flatten().fieldErrors;
+            return;
+        }
+        errors = {};
+        saving = true;
+        try {
+            if (await onsave(result.data)) open = false;
+        } finally {
+            saving = false;
+        }
     }
-
-    let { onsave }: Props = $props();
-
-    let modal: Modal;
-    export function openModal() {
-        setFields("password", "");
-        setFields("oldPassword", "");
-        setErrors("password", []);
-        setErrors("oldPassword", []);
-        modal.openModal!();
-    }
-
-    const { form, errors, setFields, setErrors } = createForm<{
-        oldPassword: string;
-        password: string;
-        passwordConfirm: string;
-    }>({
-        initialValues: { oldPassword: "", password: "" },
-        extend: validator({
-            schema: z
-                .object({
-                    oldPassword: z
-                        .string()
-                        .min(
-                            8,
-                            $_("must-be-at-least-n-characters-long", {
-                                values: { n: 8 },
-                            }),
-                        )
-                        .max(
-                            72,
-                            $_("must-be-at-most-n-characters-long", {
-                                values: { n: 72 },
-                            }),
-                        ),
-                    password: z
-                        .string()
-                        .min(
-                            8,
-                            $_("must-be-at-least-n-characters-long", {
-                                values: { n: 8 },
-                            }),
-                        )
-                        .max(
-                            72,
-                            $_("must-be-at-most-n-characters-long", {
-                                values: { n: 72 },
-                            }),
-                        ),
-                    passwordConfirm: z
-                        .string()
-                        .min(
-                            8,
-                            $_("must-be-at-least-n-characters-long", {
-                                values: { n: 8 },
-                            }),
-                        )
-                        .max(
-                            72,
-                            $_("must-be-at-most-n-characters-long", {
-                                values: { n: 72 },
-                            }),
-                        ),
-                })
-                .refine((d) => d.password === d.passwordConfirm, {
-                    message: "passwords-must-match",
-                    path: ["passwordConfirm"],
-                }),
-        }),
-        onSubmit: async (form) => {
-            onsave?.({
-                oldPassword: form.oldPassword,
-                password: form.password,
-                passwordConfirm: form.password,
-            });
-            modal.closeModal();
-        },
-    });
 </script>
 
-<Modal
-    id="password-modal"
-    size="md:min-w-sm"
-    title={$_("change-password")}
-    bind:this={modal}
->
-    {#snippet content()}
-        <form id="password-form" use:form>
-            <TextField
-                name="oldPassword"
-                label={$_("current-password")}
-                type="password"
-                error={$errors.oldPassword}
-            ></TextField>
-            <TextField
-                name="password"
-                label={$_("new-password")}
-                type="password"
-                error={$errors.password}
-            ></TextField>
-            <TextField
-                name="passwordConfirm"
-                label={$_("password-confirm")}
-                type="password"
-                error={$errors.passwordConfirm}
-            ></TextField>
+<Dialog.Root bind:open onOpenChange={() => (errors = {})}>
+    <Dialog.Trigger>
+        {#snippet child({ props })}<Button {...props} variant="outline" disabled={saving}>
+                <Lock />{$_("change-password")}
+            </Button>{/snippet}
+    </Dialog.Trigger>
+    <Dialog.Content>
+        <Dialog.Header><Dialog.Title>{$_("change-password")}</Dialog.Title></Dialog.Header>
+        <form id="password-form" class="space-y-4" onsubmit={submit}>
+            {#each fields as field}
+                {@const error = errors[field.name]}
+                <Field.Field>
+                    <Field.Label for={`account-${field.name}`}>{$_(field.label)}</Field.Label>
+                    <Input
+                        id={`account-${field.name}`}
+                        name={field.name}
+                        autocomplete={field.autocomplete}
+                        type="password"
+                        required
+                        aria-invalid={!!error}
+                        aria-describedby={error ? `${field.name}-error` : undefined}
+                    />
+                    {#if error}<Field.Error id={`${field.name}-error`}>
+                            {translateValidationError(error, $_)}
+                        </Field.Error>{/if}
+                </Field.Field>
+            {/each}
         </form>
-    {/snippet}
-    {#snippet footer()}
-        <div class="flex items-center gap-4">
-            <button class="btn-secondary" onclick={() => modal.closeModal()}
-                >{$_("cancel")}</button
-            >
-            <button
-                class="btn-primary"
-                type="submit"
-                form="password-form"
-                name="save">{$_("save")}</button
-            >
-        </div>
-    {/snippet}</Modal
->
+        <Dialog.Footer>
+            <Button variant="outline" onclick={() => (open = false)}>{$_("cancel")}</Button>
+            <Button form="password-form" type="submit" name="save" disabled={saving}>{$_("save")}</Button>
+        </Dialog.Footer>
+    </Dialog.Content>
+</Dialog.Root>

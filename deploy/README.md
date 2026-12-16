@@ -17,6 +17,34 @@ resolution, enforce the rule for administrators, and disable force pushes and
 branch deletion. The `check-source` job accepts only the repository's own
 `dev` branch as the pull-request head.
 
+## Fast development and full release checks
+
+- With `web` dependencies installed, run `make web-quick` for type checks and
+  unit tests without Docker. Against a disposable test stack, `make web-test`
+  runs every browser scenario with production component builds. Use
+  `WANDERER_TEST_BOTH_BUILDS=true make web-test` to repeat the component
+  fixtures with Svelte development diagnostics as well.
+- `.github/workflows/dev.yml` selects checks from the complete diff. Docs skip
+  Go and Web. Ordinary UI changes run OpenAPI, types and unit tests. Backend
+  changes run formatting and vet; plugins and deployment contracts are separate.
+  PRs into `dev` also run the relevant Go suites or plugin builds. Integration
+  changes (e.g. API routes, migrations, browser tests) run the browser stack on
+  those PRs. Shared CI changes and unrecognized paths select all areas.
+- PRs into `main` and `main` pushes always run both workflows directly. Full
+  Web runs build both images once and use four isolated databases: three for
+  components and one for the signed-in suite. Publication acceptance runs once.
+  The protected `test` check requires every group.
+- The release build can reuse the exact `main` build inputs from Actions and
+  the previous production images' inline cache. The Node base is digest-pinned
+  in `web/Dockerfile`; review updates alongside the existing Docker Dependabot
+  changes. A base or lockfile update can still require a large first pull.
+- The host prepares images concurrently before stopping writers. Only an
+  exact canonical SHA tag with matching revision and `linux/amd64` can bypass
+  the mirrors; the versioned search image still goes through the mirrors.
+  Downloads share a 35-minute deadline inside the 45-minute deployment job.
+  If preparation fails, rerun the deployment job for that SHA. No cutover or
+  restore is necessary for a failed download.
+
 ## Files installed on the server
 
 Install the reviewed files with root ownership:
@@ -28,6 +56,10 @@ Install the reviewed files with root ownership:
 /usr/local/sbin/voyagetrack-rollback
 /etc/sudoers.d/voyagetrack-deploy
 ```
+
+The workflow does not update these host files. For a downloader-only update,
+install just `deploy/voyagetrack-deploy` as shown below between releases. The
+running containers do not need to restart.
 
 Runtime state stays outside the repository:
 

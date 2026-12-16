@@ -1,12 +1,10 @@
-import { defaultLocale, normalizeLocale, SUPPORTED_LOCALES } from "./locales";
+import { matchLocale, normalizeLocale } from "./locales";
 
 export const LOCALE_COOKIE_NAME = "wanderer_locale";
 
 /** Only an explicitly supported language may override the account/browser default. */
 export function readLocalePreference(raw: string | null | undefined): string | undefined {
-    if (!raw || !/^[a-z]{2,5}(?:[-_][a-z0-9]{2,8})*$/i.test(raw.trim())) return undefined;
-    const base = raw.trim().toLowerCase().split(/[-_]/)[0];
-    return SUPPORTED_LOCALES.includes(base) ? normalizeLocale(raw) : undefined;
+    return matchLocale(raw);
 }
 
 export function readLocaleCookie(cookieHeader: string): string | undefined {
@@ -25,9 +23,7 @@ export function resolveLocalePreference(
     accountLanguage: string | null | undefined,
     browserLanguage: string | null | undefined,
 ): string {
-    return readLocalePreference(preferred) ?? normalizeLocale(
-        accountLanguage ?? browserLanguage?.split(",")[0] ?? defaultLocale,
-    );
+    return readLocalePreference(preferred) ?? matchLocale(accountLanguage) ?? normalizeLocale(browserLanguage?.split(",")[0]);
 }
 
 export function localePreferenceCookie(language: string, secure: boolean): string {

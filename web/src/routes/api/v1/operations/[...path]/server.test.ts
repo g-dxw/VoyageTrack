@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ permissions: vi.fn(), convert: vi.fn() }));
 vi.mock("$app/env/private", () => ({ ORIGIN: "https://site.example" }));
 vi.mock("#lib/server/operations.ts", () => ({ operationsHeaders: { "cache-control": "private, no-store", vary: "Cookie, Authorization" }, operationsPermissions: mocks.permissions }));
-vi.mock("#lib/util/gpx_util.ts", () => ({ fromFile: mocks.convert }));
+vi.mock("#lib/util/gpx_util.ts", () => ({ fromFile: mocks.convert, FileTooLargeError: class extends Error {} }));
+import { FileTooLargeError } from "#lib/util/gpx_util.ts";
 import { GET, POST, PUT, PATCH } from "./+server";
 type ProxyEvent = Parameters<typeof POST>[0];
 const origin = "https://site.example";
@@ -20,6 +21,113 @@ function event(path = "drafts", options: { method?: string; authenticated?: bool
     return { params: { path }, url, request: new Request(url, { method: options.method ?? "POST", headers, body: options.body }), locals: { pb, user: options.authenticated === false ? null : user }, fetch: f } as unknown as ProxyEvent;
 }
 beforeEach(() => { mocks.permissions.mockReset().mockResolvedValue({ canOperate: true, canReview: false }); mocks.convert.mockReset(); });
+describe("private track uploads", () => {
+    function upload() {
+        const form = new FormData();
+        form.set("name", "Member route");
+        form.set("file", new Blob(["<kml/>"]), "track.kml");
+        return form;
+    }
+    it("converts the file and forwards a member's credential without opening draft creation", async () => {
+        mocks.permissions.mockResolvedValue({ canOperate: false, canReview: false });
+        mocks.convert.mockResolvedValue({ gpxFile: new Blob(["<gpx/>"]) });
+        const e = event("personal-tracks", { body: upload() });
+        const response = await POST(e);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+        const [target, init] = vi.mocked(e.fetch).mock.calls[0];
+        expect(String(target)).toBe("https://database.example/operations/personal-tracks");
+        expect(new Headers(init?.headers).get("authorization")).toBe(token);
+        const body = init?.body as FormData;
+        expect(body.get("name")).toBe("Member route");
+        expect(await (body.get("file") as File).text()).toBe("<gpx/>");
+        expect(mocks.permissions).not.toHaveBeenCalled();
+        expect((await POST(event("drafts", { body: "{}", type: "application/json" }))).status).toBe(403);
+    });
+    it("rejects anonymous, cross-origin and unsupported requests before conversion", async () => {
+        for (const [e, status] of [
+            [event("personal-tracks", { authenticated: false, method: "GET" }), 401],
+            [event("personal-tracks", { authenticated: false, body: upload() }), 401],
+            [event("personal-tracks", { origin: "https://elsewhere.example", body: upload() }), 403],
+            [event("personal-tracks", { method: "PUT", body: upload() }), 404],
+            [event("personal-tracks/track0000000001/track", { body: upload() }), 404],
+            [event("personal-tracks", { body: "{}", type: "application/json" }), 400],
+        ] as const) {
+            expect((await POST(e)).status).toBe(status);
+            expect(e.fetch).not.toHaveBeenCalled();
+        }
+        expect(mocks.convert).not.toHaveBeenCalled();
+    });
+    it.each(["owner", "public", "name"])("rejects unexpected or duplicate %s fields", async key => {
+        const form = upload();
+        form.append(key, "other");
+        const e = event("personal-tracks", { body: form });
+        expect((await POST(e)).status).toBe(400);
+        expect(mocks.convert).not.toHaveBeenCalled();
+        expect(e.fetch).not.toHaveBeenCalled();
+    });
+    it("preserves size errors and never saves failed conversions", async () => {
+        mocks.convert.mockRejectedValue(new FileTooLargeError());
+        const e = event("personal-tracks", { body: upload() });
+        expect((await POST(e)).status).toBe(413);
+        expect(e.fetch).not.toHaveBeenCalled();
+    });
+});
+
+describe("member publishing", () => {
+    const apply = "personal-tracks/track0000000001/draft";
+    const draft = "personal-drafts/draft0000000001";
+    const json = { body: "{}", type: "application/json" };
+    it("scopes publication history to the current user and the requested trail IDs", async () => {
+        const e = event("personal-publications", { method: "GET" });
+        e.url.search = "?trails=trail0000000001,trail0000000002&owner=someone-else";
+        expect((await GET(e)).status).toBe(200);
+        const [target, init] = vi.mocked(e.fetch).mock.calls[0];
+        expect(String(target)).toBe("https://database.example/operations/personal-publications?trails=trail0000000001%2Ctrail0000000002");
+        expect(new Headers(init?.headers).get("authorization")).toBe(token);
+        expect(mocks.permissions).not.toHaveBeenCalled();
+    });
+    it("only permits explicit member routes and forwards changes as the signed-in user", async () => {
+        mocks.permissions.mockResolvedValue({ canOperate: false, canReview: false });
+        for (const e of [
+            event(apply, json), event(draft, { method: "GET" }), event(`${draft}/track`, { method: "GET" }),
+            event(draft, { ...json, method: "PUT", body: JSON.stringify({ revision: 1, name: "Title", document: doc }) }),
+            event(`${draft}/submit`, { ...json, body: JSON.stringify({ revision: 2 }) }),
+        ]) {
+            expect((await POST(e)).status).toBe(200);
+            const [target, init] = vi.mocked(e.fetch).mock.calls[0];
+            expect(String(target)).toBe(`https://database.example/operations/${e.params.path}`);
+            expect(new Headers(init?.headers).get("authorization")).toBe(token);
+        }
+        expect(mocks.permissions).not.toHaveBeenCalled();
+    });
+    it("rejects role escalation, mismatched requests and attempts to replace the source", async () => {
+        for (const [e, status] of [
+            [event(apply, { ...json, authenticated: false }), 401],
+            [event(apply, { ...json, origin: "https://other.example" }), 403],
+            [event(apply, { ...json, body: '{"owner":"other"}' }), 400],
+            [event(draft, { method: "GET", authenticated: false }), 401],
+            [event("personal-publications", { method: "GET", authenticated: false }), 401],
+            [event("personal-publications", json), 404],
+            [event("personal-drafts", json), 404], [event(`${draft}/decision`, json), 404],
+            [event(`${draft}/track`, { body: new FormData() }), 404],
+            [event(`${draft}/submit`, { body: new FormData() }), 400],
+            [event(`${draft}/assets`, json), 400],
+        ] as const) {
+            expect((await POST(e)).status).toBe(status);
+            expect(e.fetch).not.toHaveBeenCalled();
+        }
+    });
+    it("validates asset revisions without converting an image as a track", async () => {
+        const form = new FormData();
+        form.set("file", new Blob(["photo"]), "photo.jpg");
+        expect((await POST(event(`${draft}/assets`, { body: form }))).status).toBe(400);
+        form.set("revision", "1");
+        expect((await POST(event(`${draft}/assets`, { body: form }))).status).toBe(200);
+        expect(mocks.convert).not.toHaveBeenCalled();
+    });
+});
+
 describe("operations HTTP proxy", () => {
     it("rejects anonymous and cross-origin writes before reading or forwarding payloads", async () => {
         const anonymous = event("drafts", { authenticated: false });

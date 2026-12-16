@@ -40,6 +40,7 @@
 
     interface Props {
         plugin: PluginProvider;
+        allowDirectImports?: boolean;
         categories?: Category[];
         subcategories?: Subcategory[];
         instance?: PluginInstance;
@@ -47,7 +48,7 @@
         onsave?: (instance: Partial<PluginInstance>) => Promise<PluginInstance | void> | PluginInstance | void;
     }
 
-    let { plugin, categories = [], subcategories = [], instance, onbeforecategorymappingsave, onsave }: Props = $props();
+    let { plugin, allowDirectImports = true, categories = [], subcategories = [], instance, onbeforecategorymappingsave, onsave }: Props = $props();
 
     let modal: Modal;
     let auth: Record<string, string> = $state(initialAuth());
@@ -416,13 +417,11 @@
         modal.openModal();
     }
 
-    function pluginInstanceFromForm(): PluginInstanceForm {
-        const submittedAuth: Record<string, string> = {};
-        for (const field of authFields) {
-            submittedAuth[field] = auth[field] ?? "";
+    function importSettingsFromForm() {
+        // Updating a connection must not reset a hidden import or merge preference.
+        if (!allowDirectImports) {
+            return { pluginHostConfig: configSection("host"), mappingChanged: false };
         }
-
-        const pluginRuntimeConfig: Record<string, unknown> = { ...pluginConfig() };
         const pluginHostConfig: Record<string, unknown> = { ...hostConfig() };
         if (supportsPlanned) {
             pluginHostConfig.planned = hasTourKindChoice ? planned : true;
@@ -468,6 +467,16 @@
             pluginHostConfig.categoryMappingUpdatedAt = new Date().toISOString();
         }
         pluginHostConfig.categoryMapping = categoryMappingConfig;
+        return { pluginHostConfig, mappingChanged };
+    }
+
+    function pluginInstanceFromForm(): PluginInstanceForm {
+        const submittedAuth: Record<string, string> = {};
+        for (const field of authFields) {
+            submittedAuth[field] = auth[field] ?? "";
+        }
+        const { pluginHostConfig, mappingChanged } = importSettingsFromForm();
+        const pluginRuntimeConfig: Record<string, unknown> = { ...pluginConfig() };
         for (const field of configSchema) {
             const val = extraConfig[field.key];
             if (val !== undefined && val !== "") {
@@ -626,14 +635,16 @@
                 </p>
             {/if}
 
-            <PluginTrailSettings
-                {hasTourKindChoice}
-                {supportsSourcePrivacy}
-                bind:planned
-                bind:completed
-                bind:privacy
-                {privacySelectItems}
-            />
+            {#if allowDirectImports}
+                <PluginTrailSettings
+                    {hasTourKindChoice}
+                    {supportsSourcePrivacy}
+                    bind:planned
+                    bind:completed
+                    bind:privacy
+                    {privacySelectItems}
+                />
+            {/if}
 
             <PluginConfigFields
                 fields={visibleConfigSchema}
@@ -644,7 +655,7 @@
                 {selectItems}
             />
 
-            {#if supportsCategoryMapping && categories.length > 0}
+            {#if allowDirectImports && supportsCategoryMapping && categories.length > 0}
                 <div class="space-y-2 pt-4 border-t border-input-border">
                     <div class="flex items-center justify-between gap-3">
                         <div>
@@ -712,7 +723,7 @@
                 </div>
             {/if}
 
-            {#if mergeAvailable}
+            {#if allowDirectImports && mergeAvailable}
                 <PluginMergeSettings prefix="merge" bind:value={mergeEnabled} />
             {/if}
         </form>

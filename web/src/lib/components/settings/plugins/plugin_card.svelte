@@ -1,5 +1,10 @@
 <script lang="ts">
     import Toggle from "#lib/components/base/toggle.svelte";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import * as Card from "#lib/components/ui/card/index.ts";
+    import Info from "@lucide/svelte/icons/info";
+    import Refresh from "@lucide/svelte/icons/refresh-cw";
+    import Settings from "@lucide/svelte/icons/settings";
     import { _, locale } from "svelte-i18n";
 
     interface Props {
@@ -40,86 +45,73 @@
             timeStyle: "short",
         });
     }
-
 </script>
 
-<div
-    class="flex flex-col gap-4 rounded-xl border border-input-border p-4 transition-colors hover:bg-secondary-hover lg:flex-row lg:items-center lg:justify-between"
->
-    <div class="flex min-w-0 items-start gap-6">
+<Card.Root class="gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex min-w-0 items-start gap-4">
         {#if img}
-            <img
-                class="h-16 w-24 shrink-0 object-contain object-left"
-                src={img}
-                alt={$_("plugin-logo")}
-            />
+            <img class="size-12 shrink-0 object-contain sm:w-20" src={img} alt={$_("plugin-logo")} />
         {:else}
             <div
-                class="flex h-16 w-24 shrink-0 items-center justify-center rounded border border-input-border bg-input-background text-sm font-semibold"
+                class="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold sm:w-20"
                 aria-hidden="true"
             >
                 {title.slice(0, 2).toUpperCase()}
             </div>
         {/if}
         <div class="min-w-0">
-            <h5 class="truncate text-lg font-semibold">{title}</h5>
+            <h3 class="truncate text-base font-semibold">{title}</h3>
             {#if description}
-                <p class="line-clamp-2 text-sm text-gray-500">{description}</p>
+                <p class="line-clamp-2 wrap-anywhere text-sm text-muted-foreground">{description}</p>
             {/if}
         </div>
     </div>
     <div class="flex shrink-0 flex-col gap-2 lg:items-start">
-        <div class="flex items-center justify-between gap-2 lg:justify-end">
-            <button
-                class="btn-icon"
-                type="button"
+        <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+            <Button
+                variant="ghost"
+                size="icon-lg"
                 onclick={oninfo}
                 title={$_("plugin-info-title", { values: { plugin: title } })}
                 aria-label={$_("plugin-info-title", { values: { plugin: title } })}
             >
-                <i class="fa fa-circle-info" aria-hidden="true"></i>
-            </button>
+                <Info />
+            </Button>
             {#if onsync}
-                <button
-                    class="btn-icon"
-                    type="button"
-                    class:btn-disabled={syncDisabled}
+                <Button
+                    variant="ghost"
+                    size="icon-lg"
                     onclick={onsync}
                     disabled={syncDisabled}
                     title={$_("plugin-sync-now")}
                     aria-label={$_("plugin-sync-now")}
                 >
-                    <i class="fa fa-rotate" aria-hidden="true"></i>
-                </button>
+                    <Refresh class={syncDisabled ? "motion-safe:animate-spin" : ""} />
+                </Button>
             {/if}
-            <button
-                class="btn-secondary"
-                type="button"
-                class:btn-disabled={settingsDisabled}
-                {onclick}
-                disabled={settingsDisabled}
-                ><i class="fa fa-cogs mr-2" aria-hidden="true"></i>{$_("settings")}</button
-            >
-            <div class="plugin-card-toggle">
-                <Toggle bind:value={active} onchange={ontoggle} disabled={toggleDisabled}></Toggle>
+            <Button variant="outline" {onclick} disabled={settingsDisabled}><Settings />{$_("settings")}</Button>
+            <div class="plugin-card-toggle ml-auto lg:ml-2">
+                <Toggle ariaLabel={title} bind:value={active} onchange={ontoggle} disabled={toggleDisabled} />
             </div>
         </div>
-        <div class="min-h-5 max-w-56 text-xs text-gray-500">
-            {#if lastSyncAt}
-                <span
-                    class="inline-flex min-w-0 items-center gap-2"
-                    title={`${$_("last-sync")}: ${formatLastSyncAt(lastSyncAt)}`}
-                >
-                    <i class="fa fa-clock shrink-0 text-[0.8rem]" aria-hidden="true"></i>
-                    <span class="truncate">{formatLastSyncAt(lastSyncAt)}</span>
-                </span>
-            {/if}
-            {#if error}
-                <p class="mt-1 flex items-start gap-2 text-red-400">
-                    <i class="fa fa-triangle-exclamation shrink-0 text-[0.8rem]" aria-hidden="true"></i>
-                    <span>{error}</span>
-                </p>
-            {/if}
-        </div>
+        {#if lastSyncAt || error}
+            <div class="max-w-56 text-xs text-muted-foreground">
+                {#if lastSyncAt}
+                    <span
+                        class="inline-flex min-w-0 items-center gap-2"
+                        title={`${$_("last-sync")}: ${formatLastSyncAt(lastSyncAt)}`}
+                    >
+                        <i class="fa fa-clock shrink-0 text-[0.8rem]" aria-hidden="true"></i>
+                        <span class="truncate">{formatLastSyncAt(lastSyncAt)}</span>
+                    </span>
+                {/if}
+                {#if error}
+                    <p class="mt-1 flex items-start gap-2 text-destructive">
+                        <i class="fa fa-triangle-exclamation shrink-0 text-[0.8rem]" aria-hidden="true"></i>
+                        <span>{error}</span>
+                    </p>
+                {/if}
+            </div>
+        {/if}
     </div>
-</div>
+</Card.Root>

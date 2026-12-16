@@ -403,6 +403,7 @@ const highContrastGradeColors = [
  * Elevation profile chart
  */
 export class ElevationProfile {
+    private readonly listeners = new AbortController();
     private canvas: HTMLCanvasElement;
     private settings: ElevationProfileOptions;
     public chart: Chart<"line", Array<number>, number>;
@@ -723,8 +724,9 @@ export class ElevationProfile {
                     id: "waypointPlugin",
                     afterDraw: (chart, args, options) => {
                         if (this.settings.displayWaypointMarkers === false) return;
-                        const waypointContainer = document.getElementById("waypoint-container") as HTMLDivElement;
-                        waypointContainer.innerHTML = ""; // Clear previous ticks
+                        const waypointContainer = appContainer.querySelector("[data-waypoint-container]");
+                        if (!waypointContainer?.isConnected) return;
+                        waypointContainer.replaceChildren();
 
                         const xScale = chart.scales.x; // Get X-axis scale
                         const chartRect = chart.canvas.getBoundingClientRect(); // Canvas position
@@ -768,12 +770,13 @@ export class ElevationProfile {
                 },
             ],
         });
+        const { signal } = this.listeners;
         if (typeof this.settings.onLeave === "function") {
-            this.chart.canvas.addEventListener("mouseout", this.settings.onLeave)
+            this.chart.canvas.addEventListener("mouseout", this.settings.onLeave, { signal })
         }
 
         if (typeof this.settings.onEnter === "function") {
-            this.chart.canvas.addEventListener("mouseenter", this.settings.onEnter)
+            this.chart.canvas.addEventListener("mouseenter", this.settings.onEnter, { signal })
         }
 
         // If the tooltip is shown, then we hide it when panning the chart
@@ -781,7 +784,7 @@ export class ElevationProfile {
             let mouseDown = false;
             this.chart.canvas.addEventListener("mousedown", () => {
                 mouseDown = true;
-            });
+            }, { signal });
 
             this.chart.canvas.addEventListener("mousemove", () => {
                 if (
@@ -792,16 +795,23 @@ export class ElevationProfile {
                     this.chart.options.plugins.tooltip.enabled = false;
                     this.chart.update();
                 }
-            });
+            }, { signal });
 
             window.addEventListener("mouseup", () => {
+                if (!mouseDown) return;
+                mouseDown = false;
                 if (this.chart.options.plugins && this.chart.options.plugins.tooltip) {
                     this.chart.options.plugins.tooltip.enabled = true;
                     this.chart.update();
-                    mouseDown = false;
                 }
-            });
+            }, { signal });
         }
+    }
+
+    destroy() {
+        this.listeners.abort();
+        this.chart.destroy();
+        this.canvas.remove();
     }
 
     getChartCoordinatesFromPosition(lat: number, lon: number) {

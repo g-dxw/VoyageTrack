@@ -246,6 +246,7 @@
   );
 
   let progressBarStartTimeout: ReturnType<typeof setTimeout> | null = null;
+  let pendingNavigation: Promise<void> | null = null;
 
   beforeNavigate((nav) => {
     if (progressBarStartTimeout) {
@@ -255,7 +256,7 @@
     if (noNavigationProgress || nav.shallow) return;
 
     if (nav.to?.route.id) {
-      // Internal navigation.
+      pendingNavigation = nav.complete;
       if (displayThresholdMs > 0) {
         // Schedule a display of the progress bar in `displayThresholdMs` milliseconds.
         // This is to avoid flickering/flashing when the navigation is fast.
@@ -265,13 +266,17 @@
         );
       } else start();
 
-      nav.complete.catch().finally(() => {
+      // A superseded navigation rejects and must not stop the next page's bar.
+      const finish = () => {
+        if (pendingNavigation !== nav.complete) return;
+        pendingNavigation = null;
         if (progressBarStartTimeout) {
           clearTimeout(progressBarStartTimeout);
           progressBarStartTimeout = null;
         }
         complete();
-      });
+      };
+      void nav.complete.then(finish, finish);
     }
   });
 </script>

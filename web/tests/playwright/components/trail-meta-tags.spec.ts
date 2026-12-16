@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test } from '../fixtures';
 import { fileURLToPath } from 'node:url';
 import { buildTrailModalFixture, mountTrailModalFixture } from './trail-modal-fixture';
@@ -13,7 +14,7 @@ const sourceStubs = {
     `,
 };
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     for (const route of ['trail/view', 'map/trail']) {
         test.describe(`${route} metadata in ${dev ? 'development' : 'production'}`, () => {
             let bundle: string;

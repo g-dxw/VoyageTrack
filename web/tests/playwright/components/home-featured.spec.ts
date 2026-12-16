@@ -47,7 +47,7 @@ async function openWithFeatured(page: Page) {
     // Follow the real home link after another page has hydrated instead.
     await page.goto("/login");
     await expect(page.locator('input[type="password"]')).toBeVisible();
-    await page.locator('[data-app-header] > a[href="/"]').click();
+    await page.getByRole("link", { name: "VoyageTrack", exact: true }).first().click();
     await expect(page).toHaveURL(new URL("/", baseURL).href);
     await expect.poll(() => featuredRequests).toBeGreaterThan(0);
 }
@@ -60,7 +60,7 @@ test.beforeEach(async ({ context, page }) => {
 test("direct anonymous home has a public entry and an honest empty selection", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("把路线留住，把风景分享。");
-    await expect(page.locator('[data-app-header] > a[href="/"]')).toContainText("VoyageTrack");
+    await expect(page.locator('[data-sidebar="header"] a[href="/"]')).toContainText("VoyageTrack");
     await expect(page.getByRole("link", { name: "探索公开轨迹", exact: true })).toHaveAttribute("href", "/trails");
     await expect(page.locator('input[name="q"]')).toBeVisible();
     await expect(page.locator("#trails")).toContainText("目前还没有精选轨迹");
@@ -105,7 +105,6 @@ for (const mobile of [false, true]) {
         expect(await cards.nth(1).evaluate(element => getComputedStyle(element).outlineStyle)).toBe("solid");
         await expect(cards.locator("button, input, a")).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        await page.screenshot({ path: `test-results/home-featured-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
         if (mobile) await page.getByRole("button", { name: "展开或收起导航", exact: true }).click();
         await page.getByRole("button", { name: "切换主题", exact: true }).click();
         if (mobile) await page.getByRole("button", { name: "关闭", exact: true }).click();
@@ -113,7 +112,6 @@ for (const mobile of [false, true]) {
         await expect(cards.first().locator(".featured-fallback-dark")).toBeVisible();
         await expect(cards.first().locator(".featured-fallback-light")).not.toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        if (!mobile) await page.screenshot({ path: "test-results/home-featured-dark.png", fullPage: true });
         await page.getByRole("combobox", { name: "语言", exact: true }).selectOption("en");
         await expect(page.locator(".hero h1")).toHaveText("Keep the trail. Share the journey.");
         await expect(cards.first()).toContainText("A test route with a ridge view.");
@@ -139,7 +137,7 @@ test.describe("featured service failure", () => {
         });
         await page.goto("/login");
         await expect(page.locator('input[type="password"]')).toBeVisible();
-        await page.locator('[data-app-header] > a[href="/"]').click();
+        await page.getByRole("link", { name: "VoyageTrack", exact: true }).first().click();
         await expect.poll(() => featuredRequests).toBeGreaterThan(0);
         await expect(page.locator("#about")).toContainText("Our custom outdoor introduction.");
         await expect(page.locator("#trails [role=status]")).toContainText("精选轨迹暂时无法加载");

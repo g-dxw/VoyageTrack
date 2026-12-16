@@ -1,3 +1,4 @@
+import { componentDevModes } from './build-modes';
 import { expect, test, type Page } from '@playwright/test';
 import { buildTrailResultControlsFixture, mountTrailResultControlsFixture } from './trail-result-controls-fixture';
 
@@ -5,7 +6,7 @@ const sortButton = (page: Page) => page.getByRole('button', { name: /^sort: / })
 const viewButton = (page: Page) => page.getByRole('button', { name: /^trail-results-view: / });
 const snapshot = (page: Page) => page.evaluate(() => (window as any).resultSnapshot);
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`compact trail results in ${dev ? 'development' : 'production'}`, () => {
         let bundle: string;
         let errors: string[];
@@ -65,7 +66,7 @@ for (const dev of [true, false]) {
             await expect(page.locator('[data-view="list"]')).toHaveCount(10);
             expect(requests.slice(before)).toEqual([{ page: 1, items: 10, sort: 'name', order: '+' }]);
             await page.getByTestId('outside').click();
-            await page.getByRole('button', { name: '2', exact: true }).click();
+            await page.getByRole('button', { name: 'Page 2', exact: true }).click();
             await expect.poll(() => requests.at(-1)).toMatchObject({ page: 2, items: 10 });
 
             const beforeTable = requests.length;

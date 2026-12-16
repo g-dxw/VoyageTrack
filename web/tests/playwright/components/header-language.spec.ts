@@ -44,7 +44,26 @@ test("switches immediately, keeps the browser preference across refresh and navi
     expect(accountWrites).toEqual([]);
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-    await page.screenshot({ path: "test-results/header-language-desktop.png" });
+});
+
+test("switches between Traditional Chinese and Japanese on the page and on the server", async ({ page, context }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    const selector = page.locator('select[name="language"]');
+    for (const [code, home, plaza, map, login] of [
+        ["zh-Hant", "首頁", "軌跡廣場", "地圖", "登入"],
+        ["ja", "ホーム", "軌跡広場", "地図", "ログイン"],
+    ]) {
+        await selector.selectOption(code);
+        await expect(page).toHaveTitle(`${home} | VoyageTrack`);
+        await expect(page.locator("#nav-bar-links a")).toHaveText([home, plaza, map]);
+        await expect(selector).toBeEnabled();
+        const loginPage = await context.request.get("/login");
+        expect(await loginPage.text()).toContain(`<title>${login} | VoyageTrack</title>`);
+        await page.reload();
+        await expect(page.locator("html")).toHaveAttribute("lang", code);
+        await expect(selector).toHaveValue(code);
+    }
 });
 
 test("keeps language selection visible and usable in the mobile header", async ({ page }) => {
@@ -61,9 +80,13 @@ test("keeps language selection visible and usable in the mobile header", async (
     await expect(page).toHaveTitle("Home | VoyageTrack");
     await expect(page.getByRole("button", { name: "Toggle navigation", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("zh");
+    await page.setViewportSize({ width: 320, height: 660 });
+    for (const language of ["zh-Hant", "ja", "zh"]) {
+        await page.locator('[data-app-header] select[name="language"]').selectOption(language);
+        await expect(page.locator("html")).toHaveAttribute("lang", language === "zh" ? "zh-CN" : language);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-    await page.screenshot({ path: "test-results/header-language-mobile.png", animations: "disabled" });
 });
 
 test("serializes a switch while a new language bundle loads", async ({ page, context }) => {

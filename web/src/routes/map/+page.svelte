@@ -1,7 +1,9 @@
 <script lang="ts">
-    import { browser } from "$app/env";
     import { goto, replaceState } from "$app/navigation";
     import { page } from "$app/state";
+    import List from "@lucide/svelte/icons/list";
+    import MapIcon from "@lucide/svelte/icons/map";
+    import { Button } from "#lib/components/ui/button/index.ts";
     import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "#lib/config/map.ts";
     import Search, {
         type SearchItem,
@@ -14,7 +16,6 @@
     import TrailCard from "#lib/components/publishing/trail_card.svelte";
     import { publicMapFilter } from "#lib/components/publishing/plaza_query.ts";
     import TrailFilterPanel from "#lib/components/trail/trail_filter_panel.svelte";
-    import type { Settings } from "#lib/models/settings.ts";
     import {
         defaultTrailSearchAttributes,
         type Trail,
@@ -46,10 +47,12 @@
 
     let showFilter: boolean = $state(false);
     let showMap: boolean = $state(true);
+    let availableWidth = $state(0);
+    const split = $derived(availableWidth >= 768);
 
     let filter: TrailFilter = $state(untrack(() => publicMapFilter(page.data.filter)));
     const maxBoundingBox: TrailBoundingBox = page.data.boundingBox;
-    const settings: Settings = page.data.settings;
+    const settings = $derived(page.data.siteSettings.map);
 
     let mapError = $state(false);
     let searchError = $state(false);
@@ -358,7 +361,7 @@
 <svelte:head>
     <title>{$_("map")} | VoyageTrack</title>
 </svelte:head>
-<main class="public-map-page grid grid-cols-1 md:grid-cols-[400px_1fr]">
+<main class="public-map-page grid grid-cols-1" bind:clientWidth={availableWidth} class:split>
     <div
         id="trail-list"
         class="flex flex-col items-stretch gap-3 px-3 md:px-5 overflow-y-scroll"
@@ -374,16 +377,12 @@
                     placeholder="{$_('search-for-trails-places')}..."
                     items={searchDropdownItems}
                 ></Search>
-                <button
-                    aria-label={$_("toggle-map")}
-                    class="btn-icon md:hidden"
-                    onclick={() => (showMap = !showMap)}
-                    ><i
-                        class="fa-regular fa-{showMap
-                            ? 'rectangle-list'
-                            : 'map'}"
-                    ></i></button
-                >
+                {#if !split}
+                    <Button variant="ghost" size="icon" class="size-11 @3xl/public:hidden" aria-label={$_("toggle-map")}
+                        aria-pressed={showMap} aria-controls="trail-map" onclick={() => (showMap = !showMap)}>
+                        {#if showMap}<List />{:else}<MapIcon />{/if}
+                    </Button>
+                {/if}
             </div>
             <div class="flex items-center gap-2 mt-2 mb-2">
                 <Select
@@ -422,7 +421,7 @@
         </div>
 
         {#if searchError}<div role="alert" class="rounded-lg border border-input-border p-3 text-sm"><p>{$_("publishing-map-search-failed")}</p><button class="btn-secondary mt-3 min-h-11" onclick={handleFilterUpdate}>{$_("publishing-retry")}</button></div>{/if}
-        {#if !showFilter && (!showMap || (browser && window.innerWidth >= 768))}
+        {#if !showFilter && (!showMap || split)}
             {#if loading}
                 {#each { length: 4 } as _, index}
                     <SkeletonCard></SkeletonCard>
@@ -439,7 +438,7 @@
     </div>
     <div
         id="trail-map"
-        class:hidden={!showMap && browser && window.innerWidth < 768}
+        class:hidden={!showMap && !split}
         class="relative"
     >
         {#if mapError}<div class="absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-input-border bg-background p-3 text-sm" role="status"><p>{$_("publishing-map-load-notice")}</p><button class="btn-secondary min-h-11" onclick={() => window.location.reload()}>{$_("publishing-retry-map")}</button></div>{/if}
@@ -468,12 +467,13 @@
         min-height: 0;
         grid-template-rows: auto minmax(0, 1fr);
     }
-    #trail-list { min-height: 0; max-height: 100%; }
-    #trail-map { height: 100%; min-height: 0; }
-    @media only screen and (min-width: 768px) {
-        .public-map-page { grid-template-rows: minmax(0, 1fr); }
-        #trail-list { height: 100%; }
+    #trail-list { min-height: 0; min-width: 0; max-height: 100%; }
+    #trail-map { height: 100%; min-height: 0; min-width: 0; }
+    .public-map-page.split {
+        grid-template-columns: clamp(20rem, 39%, 25rem) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
     }
+    .split #trail-list { height: 100%; }
 
     #sort-order-btn {
         transition: transform 0.5s ease;

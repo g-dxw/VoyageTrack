@@ -48,6 +48,7 @@ func newOperationsFixture(t *testing.T) *operationsFixture {
 	}
 	f.actor = actor(f.operator)
 	actor(f.other)
+	actor(f.reader)
 	token := func(r *core.Record) string {
 		s, err := r.NewAuthToken()
 		if err != nil {
@@ -102,6 +103,10 @@ func (f *operationsFixture) draft(t *testing.T) routes.OperationsDraft {
 }
 func (f *operationsFixture) upload(t *testing.T, d routes.OperationsDraft, endpoint, name, content string, fields map[string]string, status int) routes.OperationsDraft {
 	t.Helper()
+	path, token := "/operations/drafts/", f.operatorToken
+	if d.Personal {
+		path, token = "/operations/personal-drafts/", f.readerToken
+	}
 	var buf bytes.Buffer
 	writer := multipart.NewWriter(&buf)
 	writer.WriteField("revision", fmt.Sprint(d.Revision))
@@ -116,8 +121,8 @@ func (f *operationsFixture) upload(t *testing.T, d routes.OperationsDraft, endpo
 		t.Fatal(err)
 	}
 	writer.Close()
-	req := httptest.NewRequest("POST", "/operations/drafts/"+d.ID+"/"+endpoint, &buf)
-	req.Header.Set("Authorization", f.operatorToken)
+	req := httptest.NewRequest("POST", path+d.ID+"/"+endpoint, &buf)
+	req.Header.Set("Authorization", token)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	response := httptest.NewRecorder()
 	f.mux.ServeHTTP(response, req)

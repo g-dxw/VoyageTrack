@@ -5,9 +5,9 @@
     import type { ArticleDocument } from "#lib/models/operations.ts";
     import { articlePoints } from "./map_preview";
     let { source, title, description, downloadLabel, document }: {
-        source: string; title: string; description: string; downloadLabel: string; document: ArticleDocument;
+        source: string; title: string; description: string; downloadLabel: string; document?: ArticleDocument;
     } = $props();
-    const waypoints = $derived(articlePoints(document).waypoints);
+    const waypoints = $derived(document ? articlePoints(document).waypoints : undefined);
     let gpx = $state<GPX | null>(null);
     let failed = $state(false);
     let attempt = $state(0);

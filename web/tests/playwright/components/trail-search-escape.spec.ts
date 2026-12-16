@@ -1,7 +1,8 @@
+import { componentDevModes } from './build-modes';
 import { expect, test } from '@playwright/test';
 import { buildTrailSearchFixture, mountTrailSearchFixture } from './trail-search-fixture';
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`sidebar Escape regressions (${dev ? 'development' : 'production'})`, () => {
         let bundle: string;
         test.beforeAll(async () => { bundle = await buildTrailSearchFixture(dev); });
@@ -86,7 +87,7 @@ for (const dev of [true, false]) {
     });
 }
 
-for (const dev of [true, false]) {
+for (const dev of componentDevModes) {
     test.describe(`sidebar keyboard ownership (${dev ? 'development' : 'production'})`, () => {
         let bundle: string;
         test.beforeAll(async () => { bundle = await buildTrailSearchFixture(dev); });

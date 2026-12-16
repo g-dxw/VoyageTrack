@@ -296,10 +296,10 @@
     >
 </svelte:head>
 
-<main class="grid grid-cols-1 md:grid-cols-[440px_1fr]">
+<main class="grid grid-cols-1 @3xl/public:grid-cols-[440px_1fr]">
     <form
         id="list-form"
-        class="flex flex-col gap-3 px-4 md:px-5 order-1 md:order-none mt-4 md:mt-0 overflow-y-auto overflow-x-hidden"
+        class="flex flex-col gap-3 px-4 md:px-5 order-1 @3xl/public:order-none mt-4 @3xl/public:mt-0 overflow-y-auto overflow-x-hidden"
         use:form
     >
         <h2 class="text-2xl font-semibold">
@@ -525,7 +525,7 @@
         height: calc(50vh);
     }
 
-    @media only screen and (min-width: 768px) {
+    @container public (width >= 48rem) {
         #trail-map,
         #list-form {
             height: calc(100dvh - var(--app-header-height) - 12px);

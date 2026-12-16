@@ -4,6 +4,7 @@ export function copyDocument(document: ArticleDocument): ArticleDocument {
     return {
         summary: document.summary,
         coverAssetId: document.coverAssetId,
+        ...(document.details ? { details: { ...document.details, tags: [...document.details.tags] } } : {}),
         blocks: document.blocks.map(block => ({
             ...block,
             ...(block.assetIds ? { assetIds: [...block.assetIds] } : {}),
@@ -54,7 +55,7 @@ export function newContentBlock(id: string, type: ContentBlock["type"], title = 
 }
 
 export function serializedEditor(name: string, document: ArticleDocument): string {
-    return JSON.stringify({ name, document });
+    return JSON.stringify({ name, document: copyDocument(document) });
 }
 
 export function mediaFileIsSupported(file: Pick<File, "name" | "type">): boolean {

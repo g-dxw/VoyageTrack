@@ -1,3 +1,4 @@
+import { readSiteSettings } from "#lib/server/site_settings.ts";
 import { withTrailPreferenceMeiliFilter } from "#lib/server/category_preference_filter.ts";
 import { error, type RequestEvent } from "@sveltejs/kit";
 import Supercluster from "supercluster";
@@ -43,7 +44,7 @@ export async function POST(event: RequestEvent) {
         const hits = response.results[0].hits;
         const totalHits = response.results[0].estimatedTotalHits ?? response.results[0].totalHits;
 
-        const clusteringMaxZoom = event.locals.settings?.behavior?.mapClusteringMaxZoom ?? 11;
+        const clusteringMaxZoom = (await readSiteSettings(event.locals)).map.mapClusteringMaxZoom;
         const forceClustering = zoom < clusteringMaxZoom;
 
         // Dynamic Threshold: Sort by diagonal and pick top N for polylines

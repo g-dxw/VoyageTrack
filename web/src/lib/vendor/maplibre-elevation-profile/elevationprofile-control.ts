@@ -157,7 +157,7 @@ export class ElevationProfileControl implements IControl {
 
         const waypointContainer = document.createElement("div")
         waypointContainer.className = "absolute w-full"
-        waypointContainer.id = "waypoint-container"
+        waypointContainer.dataset.waypointContainer = ""
 
         this.profileContainer.append(waypointContainer);
 
@@ -204,7 +204,7 @@ export class ElevationProfileControl implements IControl {
         }
         const chart = this.elevationProfileChart.chart
         const point = this.elevationProfileChart.getChartCoordinatesFromPosition(lat, lon)
-        if (point == null) {
+        if (point == null || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) {
             return;
         }
         const rectangle = chart.canvas.getBoundingClientRect();
@@ -223,6 +223,11 @@ export class ElevationProfileControl implements IControl {
     }
 
     onRemove(): void {
+        this.elevationProfileChart?.destroy();
+        this.elevationProfileChart = undefined;
+        this.profileContainer?.querySelector("[data-waypoint-container]")?.remove();
+        if (!this.settings.container) this.profileContainer?.remove();
+        this.profileContainer = undefined;
         // remove button
         if (this.buttonContainer?.parentNode) {
             this.buttonContainer.parentNode.removeChild(this.buttonContainer);

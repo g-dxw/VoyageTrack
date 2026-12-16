@@ -1,20 +1,11 @@
 <script lang="ts">
+    import * as NativeSelect from "#lib/components/ui/native-select/index.ts";
     import { defaultLocale, SUPPORTED_LOCALES } from "#lib/i18n/locales.ts";
     import { localePreferenceCookie } from "#lib/i18n/preference.ts";
     import { show_toast } from "#lib/stores/toast_store.svelte.ts";
+    import Languages from "@lucide/svelte/icons/languages";
     import { _, locale } from "svelte-i18n";
-
-    const languages = [
-        ...["zh", "en"].filter((language) => SUPPORTED_LOCALES.includes(language)),
-        ...SUPPORTED_LOCALES.filter((language) => language !== "zh" && language !== "en"),
-    ].map((language) => ({
-        value: language,
-        text: language === "zh"
-            ? "中文"
-            : language === "en"
-              ? "English"
-              : new Intl.DisplayNames([language], { type: "language" }).of(language) ?? language,
-    }));
+    import LanguageOptions from "./language_options.svelte";
 
     let switching = $state(false);
 
@@ -44,11 +35,7 @@
 </script>
 
 <div class="relative inline-flex shrink-0 items-center">
-    <i
-        class="fa-solid fa-language pointer-events-none absolute left-2.5"
-        aria-hidden="true"
-    ></i>
-    <select
+    <NativeSelect.Root
         name="language"
         aria-label={$_("language")}
         aria-busy={switching}
@@ -56,10 +43,9 @@
         disabled={switching}
         value={$locale ?? defaultLocale}
         onchange={changeLanguage}
-        class="h-11 sm:h-9 w-28 cursor-pointer rounded-lg border border-input-border bg-input-background pl-8 pr-1 text-sm text-content transition-colors hover:bg-secondary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-input-border-focus disabled:cursor-wait disabled:opacity-60 sm:w-36 lg:w-28 xl:w-36"
+        class="[&>select]:cursor-pointer [&>select]:field-sizing-content min-[22.5rem]:[&>select]:pl-8"
     >
-        {#each languages as language}
-            <option value={language.value} lang={language.value}>{language.text}</option>
-        {/each}
-    </select>
+        <LanguageOptions />
+    </NativeSelect.Root>
+    <Languages class="pointer-events-none absolute left-2.5 size-4 text-muted-foreground max-[22.5rem]:hidden" aria-hidden="true" />
 </div>

@@ -3,7 +3,12 @@
     import type { SearchPosition, SearchExpansion } from "#lib/models/search_layout.ts";
     import { _ } from "svelte-i18n";
     import Pagination from "../base/pagination.svelte";
-    import Select, { type SelectItem } from "../base/select.svelte";
+    import type { SelectItem } from "../base/select.svelte";
+    import * as NativeSelect from "#lib/components/ui/native-select/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import * as Empty from "#lib/components/ui/empty/index.ts";
+    import Route from "@lucide/svelte/icons/route";
+    import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import EmptyStateSearch from "../empty_states/empty_state_search.svelte";
     import TrailResultLink from "./trail_result_link.svelte";
     import MergeDialog from "./trail_merge_dialog.svelte";
@@ -41,6 +46,7 @@
         incremental?: boolean;
         searchBar?: Snippet;
         resultActions?: Snippet;
+        itemActions?: Snippet<[Trail]>;
         resultViewActions?: Snippet<[{ close: () => void }]>;
         moreResults?: Snippet;
         filterPanelTarget?: HTMLDivElement;
@@ -75,6 +81,7 @@
         incremental = false,
         searchBar,
         resultActions,
+        itemActions,
         resultViewActions,
         moreResults,
         filterPanelTarget = $bindable(),
@@ -419,33 +426,28 @@
         {#if filter}
             <div class="shrink-0">
                 {#if display !== "table"}
-                    <p class="text-sm text-gray-500 pb-2">{$_("sort")}</p>
                     <div class="flex items-center gap-2">
-                        <Select
-                            bind:value={filter.sort}
-                            items={sortOptions}
-                            onchange={setSort}
-                        ></Select>
-                        <button
-                            aria-label={$_("change-sort-order")}
-                            id="sort-order-btn"
-                            class="btn-icon"
-                            class:rotated={filter.sortOrder == "-"}
-                            onclick={() => setSortOrder()}
-                            ><i class="fa fa-arrow-up"></i></button
-                        >
+                        <NativeSelect.Root aria-label={$_("sort")} value={filter.sort}
+                            onchange={(event) => { if (filter) {filter.sort = event.currentTarget.value as TrailFilter["sort"]; setSort();} }}>
+                            {#each sortOptions as option}
+                                <NativeSelect.Option value={option.value}>{option.text}</NativeSelect.Option>
+                            {/each}
+                        </NativeSelect.Root>
+                        <Button variant="outline" size="icon" aria-label={$_("change-sort-order")} id="sort-order-btn" onclick={setSortOrder}>
+                            <ArrowUp class={filter.sortOrder === "-" ? "rotate-180" : ""} />
+                        </Button>
                     </div>
                 {/if}
             </div>
         {/if}
         <div class="shrink-0">
-            <p class="text-sm text-gray-500 pb-2">{$_("display-as")}</p>
             <div class="flex items-center gap-2">
-                <Select
-                    bind:value={display}
-                    items={displayOptions}
-                    onchange={() => setDisplayOption()}
-                ></Select>
+                <NativeSelect.Root aria-label={$_("display-as")} value={display}
+                    onchange={(event) => {display = event.currentTarget.value; setDisplayOption();}}>
+                    {#each displayOptions as option}
+                        <NativeSelect.Option value={option.value}>{option.text}</NativeSelect.Option>
+                    {/each}
+                </NativeSelect.Root>
                 {#if trailWidthToggleSnippet}
                     {@render trailWidthToggleSnippet?.()}
                 {/if}
@@ -478,14 +480,22 @@
             {/if}
         {:else}
             {#if trails.length == 0}
-                <div class="flex flex-col basis-full items-center">
-                    <EmptyStateSearch width={356}></EmptyStateSearch>
-                </div>
+                {#if compactControls}
+                    <div class="flex flex-col basis-full items-center"><EmptyStateSearch width={356} /></div>
+                {:else}
+                    <Empty.Root class="min-h-48">
+                        <Empty.Header>
+                            <Empty.Media variant="icon"><Route /></Empty.Media>
+                            <Empty.Description>{$_("empty-trails-illustration")}</Empty.Description>
+                        </Empty.Header>
+                    </Empty.Root>
+                {/if}
             {/if}
-            {#if display === "table"}
+            {#if display === "table" && (compactControls || trails.length)}
                 <TrailTable
                     {trails}
                     {selection}
+                    {itemActions}
                     tableHeader={sortOptions.filter(
                         (option) => option.value !== "elevation_loss" && option.value !== "relevance",
                     )}
@@ -496,7 +506,7 @@
                 ></TrailTable>
             {:else}
                 {#each trails as trail}
-                    <TrailResultLink {trail} list={display === "list"} selected={isSelected(trail)}
+                    <TrailResultLink {trail} {itemActions} list={display === "list"} selected={isSelected(trail)}
                         href={`/trail/view/@${trail.author}${trail.domain ? `@${trail.domain}` : ''}/${trail.id}`}
                         onclick={event => handleTrailClick(event, trail)} onselect={() => handleSelectionUpdate(trail)}>
                         {#snippet children(hovered)}
@@ -521,7 +531,7 @@
         {/if}
     </div>
     {#if moreResults}{@render moreResults()}{/if}
-    {#if !incremental && (!compactControls || pagination.totalPages > 1)}
+    {#if !incremental && ((!compactControls && (trails.length || loading)) || pagination.totalPages > 1)}
     <div class="flex items-start flex-wrap lg:flex-nowrap gap-x-6 gap-y-2 mx-4">
         <div class="basis-full order-1 md:order-0">
             <Pagination
@@ -532,13 +542,12 @@
             ></Pagination>
         </div>
         {#if !compactControls}<div class="shrink-0">
-            <Select
-                bind:value={pagination.items}
-                items={display == "cards"
-                    ? perPageOptionsCards
-                    : perPageOptions}
-                onchange={setItemsPerPage}
-            ></Select>
+            <NativeSelect.Root aria-label={$_("trail-results-per-page")} value={pagination.items}
+                onchange={(event) => {pagination.items = Number(event.currentTarget.value); setItemsPerPage();}}>
+                {#each display === "cards" ? perPageOptionsCards : perPageOptions as option}
+                    <NativeSelect.Option value={option.value}>{option.text}</NativeSelect.Option>
+                {/each}
+            </NativeSelect.Root>
         </div>{/if}
     </div>
     {/if}
@@ -578,10 +587,4 @@
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
     }
     .card-results > :global(.basis-full) { grid-column: 1 / -1; }
-    #sort-order-btn {
-        transition: transform 0.5s ease;
-    }
-    :global(.rotated) {
-        transform: rotate(180deg);
-    }
 </style>

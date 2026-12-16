@@ -11,11 +11,12 @@
         onclick: (event: MouseEvent) => void;
         onselect: () => void;
         onhover?: (hovered: boolean) => void;
+        itemActions?: Snippet<[Trail]>;
         children: Snippet<[boolean]>;
     }
 
     let { trail, href, list = false, selected,
-        onclick, onselect, onhover, children }: Props = $props();
+        onclick, onselect, onhover, itemActions, children }: Props = $props();
     let hovered = $state(false);
     let focused = $state(false);
 </script>
@@ -30,17 +31,23 @@
     }}>
     <a {href} {onclick}>{@render children(hovered)}</a>
     {#if hovered || focused || selected}
-        <label class="selection" class:list>
+        <label class="selection" class:list={list && !itemActions}>
             <input type="checkbox" checked={selected}
                 aria-label={$_("trail-results-select-trail", { values: { name: trail.name } })}
                 class="w-4 h-4 bg-input-background accent-primary border-input-border focus:ring-input-ring focus:ring-2"
                 onclick={onselect} />
         </label>
     {/if}
+    {#if itemActions}
+        <div class="actions flex flex-wrap items-center justify-between gap-2 border-x border-b border-input-border bg-background p-3 empty:hidden sm:px-4 {list ? 'rounded-b-xl' : 'rounded-b-2xl'}">
+            {@render itemActions(trail)}
+        </div>
+    {/if}
 </div>
 
 <style>
     a { display: block; }
+    .trail-result:has(> .actions:not(:empty)) a > :global(*) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
     .selection { position: absolute; top: 1rem; left: 1rem; display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; background: rgba(var(--background)); color: rgba(var(--content)); }
     .selection, .selection input { cursor: pointer; }
     .selection.list { top: auto; left: auto; bottom: 1rem; right: 1rem; }

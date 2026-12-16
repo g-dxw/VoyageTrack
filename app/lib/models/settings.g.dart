@@ -60,7 +60,11 @@ Map<String, dynamic> _$BehaviorToJson(_Behavior instance) => <String, dynamic>{
 _Settings _$SettingsFromJson(Map<String, dynamic> json) => _Settings(
   id: json['id'] as String?,
   unit: json['unit'] as String?,
-  language: $enumDecodeNullable(_$LanguageEnumMap, json['language']),
+  language: $enumDecodeNullable(
+    _$LanguageEnumMap,
+    json['language'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
   bio: json['bio'] as String?,
   location: json['location'] == null
       ? null
@@ -81,7 +85,7 @@ _Settings _$SettingsFromJson(Map<String, dynamic> json) => _Settings(
 Map<String, dynamic> _$SettingsToJson(_Settings instance) => <String, dynamic>{
   'id': instance.id,
   'unit': instance.unit,
-  'language': _$LanguageEnumMap[instance.language],
+  'language': ?_$LanguageEnumMap[instance.language],
   'bio': instance.bio,
   'location': instance.location,
   'user': instance.user,

@@ -6,13 +6,12 @@
     import { searchActorById, type LocationSearchResult } from "#lib/stores/search_store.ts";
     import type { TrailFilter } from "#lib/models/trail.ts";
     import { normalizeTrailSearchFilterSections, trailSearchFilters, type TrailSearchFilterId, type TrailSearchFilterSections } from "#lib/models/trail_search_settings.ts";
-    import { categoryPreferences } from "#lib/stores/category_preference_store.ts";
-    import { subcategoryPreferences } from "#lib/stores/subcategory_preference_store.ts";
+    import { page } from "$app/state";
+    import { orderedCatalog } from "#lib/models/site_settings.ts";
     import { currentUser } from "#lib/stores/user_store.ts";
     import {
         displayCategoryIcon, displayCategoryName, displaySubcategoryLabel,
-        displaySubcategoryIcon, displaySubcategoryBadgeIcon, preferenceForCategory, sortedCategoriesByPreference,
-        sortedSubcategoriesByPreference, subcategoryVisible,
+        displaySubcategoryIcon, displaySubcategoryBadgeIcon,
     } from "#lib/util/category_util.ts";
     import {
         activeTrailDifficultyOptions, noSubcategoryFilterCategory, noSubcategoryFilterValue, selectedTrailDifficultyOptions,
@@ -47,7 +46,7 @@
     }
     let { categories, subcategories, filter = $bindable(), defaults, onapply, inlineControls = false, layout = "overlay", filterPanelTarget, filterSections, onplaceselect, trailSuggestions = false }: Props = $props();
     const id = $props.id();
-    let sections = $derived(normalizeTrailSearchFilterSections(filterSections));
+    let sections = $derived(normalizeTrailSearchFilterSections(filterSections ?? page.data.siteSettings?.search));
     let availableEditors = $derived(trailSearchFilters.filter(editor => !("requiresUser" in editor) || Boolean($currentUser)));
     let generalEditors = $derived(availableEditors.filter(editor => sections[editor.id] === "general"));
     let advancedEditors = $derived(availableEditors.filter(editor => sections[editor.id] === "advanced"));
@@ -76,12 +75,12 @@
     let resetBounds = $state(false);
     let pinned = $derived(layout === "sidebar");
     let resetEnabled = $derived(canReset(expanded ? draft : filter));
-    let categoryItems = $derived(sortedCategoriesByPreference(categories, $categoryPreferences, $locale)
-        .filter((item) => preferenceForCategory($categoryPreferences, item.id)?.visible !== false || draft.category.includes(item.id)));
+    const rules = $derived(page.data.siteSettings?.categories);
+    let categoryItems = $derived(orderedCatalog(categories, rules?.categories ?? []).filter(item => item.visible || draft.category.includes(item.id)));
+    const availableChildren = $derived(orderedCatalog(subcategories, rules?.subcategories ?? []).filter(item => item.visible || draft.subcategory.includes(item.id)));
     let refinableCategoryIds = $derived(draft.category.filter(canRefineCategory));
     let selectedCategory = $derived(categories.find((item) => item.id === activeCategoryId));
-    let activeSubcategories = $derived(sortedSubcategoriesByPreference(subcategories.filter((item) =>
-        item.category === activeCategoryId && (subcategoryVisible(item.id, $subcategoryPreferences) || draft.subcategory.includes(item.id))), $subcategoryPreferences, $locale));
+    let activeSubcategories = $derived(availableChildren.filter(item => item.category === activeCategoryId));
     let appliedChips = $derived<SearchFilterChip[]>([
         ...summary(filter).map(chip => ({ ...chip, icon: appliedIcon(chip.key) })),
     ]);
@@ -377,8 +376,7 @@
         else if (choice.kind === "tag") draft.tags = draft.tags.filter(tag => tag !== choice.tag.name);
     }
     function canRefineCategory(categoryId: string) {
-        return subcategories.some(item => item.category === categoryId
-            && (subcategoryVisible(item.id, $subcategoryPreferences) || draft.subcategory.includes(item.id)));
+        return availableChildren.some(item => item.category === categoryId);
     }
     function toggleCategory(categoryId: string) {
         if (draft.category.includes(categoryId)) {
