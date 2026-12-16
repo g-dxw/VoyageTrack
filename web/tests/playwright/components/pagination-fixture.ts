@@ -67,6 +67,9 @@ export async function buildPaginationFixture(dev: boolean) {
                     case 'skeleton_list_item.svelte':
                         source = '<span data-testid="loading"></span>';
                         break;
+                    // This fixture mounts a public profile, without the owner's upload and map tools.
+                    case 'personal_tracks.svelte':
+                    case 'publication_action.svelte':
                     case 'empty_state_search.svelte':
                     case 'trail_dropdown.svelte':
                         source = '';

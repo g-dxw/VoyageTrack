@@ -66,7 +66,7 @@ for (const dev of componentDevModes) {
             await expect(page.locator('[data-view="list"]')).toHaveCount(10);
             expect(requests.slice(before)).toEqual([{ page: 1, items: 10, sort: 'name', order: '+' }]);
             await page.getByTestId('outside').click();
-            await page.getByRole('button', { name: '2', exact: true }).click();
+            await page.getByRole('button', { name: 'Page 2', exact: true }).click();
             await expect.poll(() => requests.at(-1)).toMatchObject({ page: 2, items: 10 });
 
             const beforeTable = requests.length;

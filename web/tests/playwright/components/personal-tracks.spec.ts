@@ -59,6 +59,12 @@ test("a member can upload, preview, download and delete a private track without 
         await expect(dialog.getByTestId("readonly-map-frame")).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
+        // Reopening after a quick close must mount a fresh profile. Subsequent
+        // mouse clicks must not redraw the chart from the previous dialog.
+        await list.getByRole("button", { name: "预览" }).click();
+        await expect(dialog.locator("canvas#elevation-profile-chart")).toHaveCount(1);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
         await page.getByRole("button", { name: "已发布与历史轨迹" }).click();
         await expect(list).toHaveCount(0);
         await expect(page.getByRole("main")).not.toContainText("我的山路");

@@ -378,7 +378,7 @@
                     items={searchDropdownItems}
                 ></Search>
                 {#if !split}
-                    <Button variant="ghost" size="icon" class="size-11" aria-label={$_("toggle-map")}
+                    <Button variant="ghost" size="icon" class="size-11 @3xl/public:hidden" aria-label={$_("toggle-map")}
                         aria-pressed={showMap} aria-controls="trail-map" onclick={() => (showMap = !showMap)}>
                         {#if showMap}<List />{:else}<MapIcon />{/if}
                     </Button>

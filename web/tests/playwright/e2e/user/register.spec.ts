@@ -1,9 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../../fixtures';
 
-// New accounts start with "en", so the unsupported ja-JP fallback is only
+// New accounts start with "en", so the unsupported ko-KR fallback is only
 // distinguishable from a skipped save by the settings write itself.
-for (const [locale, language] of [['de-CH', 'de'], ['fr-FR', 'fr'], ['ja-JP', 'en']] as const) {
+for (const [locale, language, menu] of [
+    ['de-CH', 'de', 'Open user menu'],
+    ['fr-FR', 'fr', 'Open user menu'],
+    ['ja-JP', 'ja', 'ユーザーメニューを開く'],
+    ['zh-CN', 'zh', '打开用户菜单'],
+    ['zh-TW', 'zh-Hant', '開啟使用者選單'],
+    ['ko-KR', 'en', 'Open user menu'],
+] as const) {
     test.describe(`registration with ${locale}`, () => {
         test.use({ locale, storageState: { cookies: [], origins: [] } });
 
@@ -32,7 +39,7 @@ for (const [locale, language] of [['de-CH', 'de'], ['fr-FR', 'fr'], ['ja-JP', 'e
                 expect(write.ok(), 'Registration saves the language').toBeTruthy();
                 expect(write.request().postDataJSON().language).toBe(language);
                 await page.waitForURL('/');
-                await expect(page.getByLabel('Open user menu')).toBeVisible();
+                await expect(page.getByLabel(menu, { exact: true })).toBeVisible();
                 expect((await page.context().cookies()).some(cookie => cookie.name === 'pb_auth')).toBe(true);
 
                 // Check the persisted preference through a separate authenticated

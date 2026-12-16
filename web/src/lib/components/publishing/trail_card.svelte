@@ -20,6 +20,7 @@
 
 <a
     {href}
+    data-sveltekit-preload-data="tap"
     class="group min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
     data-testid="public-trail-card"
 >

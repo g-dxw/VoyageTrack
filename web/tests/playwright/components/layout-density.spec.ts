@@ -135,7 +135,7 @@ for (const mobile of [false, true]) {
             await page.getByRole("textbox", { name: "轨迹名称", exact: true }).fill("Synthetic layout draft");
             await page.getByRole("button", { name: "创建空白草稿", exact: true }).click();
             await expect(page.getByTestId("operations-editor")).toBeVisible();
-            await expect(page.getByRole("heading", { name: "编辑轨迹介绍", exact: true })).toBeVisible();
+            await expect(page.getByTestId("operations-editor").getByRole("heading", { level: 1, name: "Synthetic layout draft", exact: true })).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
             expect(settingsWrites).toEqual([]);
         } finally {

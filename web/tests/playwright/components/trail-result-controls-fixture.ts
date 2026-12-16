@@ -30,6 +30,8 @@ export async function buildTrailResultControlsFixture(dev: boolean) {
                     document.body.dataset.resultFixtureReady = 'true';
                 `;
                 if (id === '\0fixture:navigation') return 'export function goto() {}';
+                // Bits UI's pagination uses Svelte runes in JavaScript modules too.
+                if (id.endsWith('.svelte.js')) return compileModule(await readFile(id, 'utf8'), { filename: id, generate: 'client', dev }).js.code;
                 if (id.endsWith('.svelte.ts')) return compileModule((await transformWithOxc(await readFile(id, 'utf8'), id, { lang: 'ts', target: 'esnext' })).code, { filename: id, generate: 'client', dev }).js.code;
                 if (id === '\0fixture:i18n') return `export const _ = { subscribe(fn) { fn((key, options) => key === 'trail-results-select-trail' ? 'Select ' + options.values.name : key); return () => {}; } };`;
                 let source: string;
