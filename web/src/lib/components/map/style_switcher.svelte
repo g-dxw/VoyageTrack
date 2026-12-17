@@ -45,16 +45,16 @@
 
 <div
     bind:this={container}
-    class="maplibregl-ctrl maplibregl-ctrl-group relative z-10"
+    class="maplibregl-ctrl maplibregl-ctrl-group map-style-switcher relative z-10"
 >
-    <button onclick={toggleSwitcher} aria-label={$_("toggle-map-style")}>
+    <button onclick={toggleSwitcher} aria-label={$_("toggle-map-style")} aria-expanded={showSwitcher}>
         <i class="fa fa-layer-group text-black"></i>
     </button>
 
     <div
         class="absolute bg-menu-background rounded-lg px-4 py-2 mt-2 shadow-xl space-y-3 max-h-96 overflow-y-scroll min-w-48"
         class:hidden={!showSwitcher}
-        style="transform: translateX(calc(-100% + 29px))"
+        style="transform: var(--map-style-offset, translateX(calc(-100% + 29px)))"
     >
         <div class="flex items-center justify-between">
             <span class="font-semibold whitespace-nowrap text-base"

@@ -34,7 +34,7 @@
     import { PreviewLayer } from "#lib/vendor/maplibre-layer-manager/preview-layer.ts";
     import SandboxTerrainThree from "./sandbox_terrain_three.svelte";
     import { TerrainLayer } from "#lib/vendor/maplibre-layer-manager/terrain-layer.ts";
-    import { TrailLayer } from "#lib/vendor/maplibre-layer-manager/trail-layer.ts";
+    import { TrailLayer, type TrailPresentation } from "#lib/vendor/maplibre-layer-manager/trail-layer.ts";
     import { StyleSwitcherControl } from "#lib/vendor/maplibre-style-switcher/style-switcher-control.ts";
     import { ensureTrailheadImages, withTrailheadIcons } from "#lib/util/trailhead_marker.ts";
     import type { Feature, FeatureCollection, GeoJSON } from "geojson";
@@ -47,6 +47,8 @@
 
     interface Props {
         trails?: Trail[];
+        presentation?: TrailPresentation;
+        sandboxMode?: boolean;
         serverClusters?: GeoJSON.FeatureCollection;
         gpx?: GPX;
         waypoints?: Waypoint[];
@@ -103,6 +105,8 @@
 
     let {
         trails = [],
+        presentation,
+        sandboxMode = $bindable(false),
         serverClusters = undefined,
         waypoints = [],
         markers = $bindable([]),
@@ -167,10 +171,10 @@
 
     let mapLoaded: boolean = $state(false);
     let terrainEnabled: boolean | null = null;
-    let sandboxMode = $state(false);
     let mapView = $state<"map" | "sandbox">("map");
     const siteMap: SiteSettings["map"] | undefined = $derived(page.data.siteSettings?.map);
     const baseMapStyles = $derived({
+        ...(presentation?.base ? { [presentation.base.name]: presentation.base.style } : {}),
         ...builtInStyles,
         ...Object.fromEntries((siteMap?.tilesets ?? []).map(item => [item.name, item.url])),
     });
@@ -328,6 +332,11 @@
 
         trails.forEach((t) => {
             if (t.id) {
+                // Use the same parsed segments for the 2D line, profile and 3D terrain.
+                if (presentation) {
+                    gpxDataMap[t.id] = presentation.data;
+                    return;
+                }
                 let fc: FeatureCollection | null = null;
                 if (t.expand?.gpx) {
                     fc = t.expand.gpx.toGeoJSON();
@@ -499,7 +508,7 @@
         );
     }
 
-    async function selectMapView(view: "map" | "sandbox") {
+    export async function selectMapView(view: "map" | "sandbox") {
         if (view === "sandbox") {
             if (!sandboxMode) {
                 await toggleSandboxMode();
@@ -758,6 +767,14 @@
         geojson: GeoJSON.FeatureCollection | null | undefined,
     ) {
         if (!geojson || !map) {
+            return;
+        }
+        if (presentation) {
+            layerManager.addLayer(id, { spec: {
+                version: 8,
+                sources: { [id]: { type: "geojson", data: geojson, tolerance: 0.15 } },
+                layers: presentation.layers,
+            } });
             return;
         }
         removeStartEndMarkers(id);
@@ -1192,7 +1209,7 @@
     }
 
     function syncWaypointMarkers() {
-        if (displayWaypoints) {
+        if (displayWaypoints && !presentation) {
             showWaypoints();
         } else {
             hideWaypoints();
@@ -1242,11 +1259,9 @@
             lat: DEFAULT_MAP_CENTER[1],
             zoom: DEFAULT_MAP_ZOOM,
         };
-        const ElevationProfileControl = (
-            await import(
-                "#lib/vendor/maplibre-elevation-profile/elevationprofile-control.ts"
-            )
-        ).ElevationProfileControl;
+        const ElevationProfileControl = showElevation
+            ? (await import("#lib/vendor/maplibre-elevation-profile/elevationprofile-control.ts")).ElevationProfileControl
+            : null;
 
         if (!mapContainer) {
             return;
@@ -1261,11 +1276,24 @@
             ...mapOptions,
             locale: { ...mapControlLocale($_), ...mapOptions?.locale },
         };
-        map = new M.Map(finalMapOptions);
+        try {
+            map = new M.Map(finalMapOptions);
+        } catch (error) {
+            if (!onmaperror) throw error;
+            onmaperror();
+            return;
+        }
         map.on("error", () => onmaperror?.());
+        map.on("webglcontextlost", () => onmaperror?.());
         onmapcreated?.(map);
 
-        layerManager = new LayerManager(map, { overpassActionFactory: buildPoiAnchorAction, styles: baseMapStyles, base: siteMap?.base });
+        layerManager = new LayerManager(map, {
+            overpassActionFactory: buildPoiAnchorAction,
+            styles: baseMapStyles,
+            base: presentation?.base?.name ?? siteMap?.base,
+            // The viewer-only style must not replace the user's map/editor preference.
+            stateKey: presentation?.base ? "map-state:viewer" : undefined,
+        });
         activeMapStyle = layerManager.state.base;
 
         elevationMarker = new FontawesomeMarker(
@@ -1318,7 +1346,7 @@
             switcherControl.getContainer()?.classList.add("sandbox-style-switcher");
         }
 
-        if (showElevation) {
+        if (ElevationProfileControl) {
             epc = new ElevationProfileControl({
                 visible: false,
                 ...(printElevationProfile

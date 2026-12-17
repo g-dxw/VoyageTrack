@@ -2,6 +2,13 @@ import type { FilterSpecification, MapMouseEvent, Marker, StyleSpecification } f
 import * as M from "maplibre-gl";
 import type { BaseLayer } from "./layers";
 
+/** A single read-only track can supply its own route styling and HTML markers. */
+export interface TrailPresentation {
+    base?: { name: string; style: StyleSpecification };
+    data: GeoJSON.FeatureCollection;
+    layers: M.LineLayerSpecification[];
+}
+
 export class TrailLayer implements BaseLayer {
 
     spec: StyleSpecification;

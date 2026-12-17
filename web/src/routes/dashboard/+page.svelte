@@ -3,6 +3,7 @@
     import { page } from "$app/state";
     import Pagination from "#lib/components/base/pagination.svelte";
     import TrailCard from "#lib/components/trail/trail_card.svelte";
+    import CoverCredits from "#lib/components/trail/cover/cover_credits.svelte";
     import { _ } from "svelte-i18n";
     import type { PageData } from "./$types";
 
@@ -61,6 +62,7 @@
                         </article>
                     {/each}
                 </div>
+                <CoverCredits trails={data.trails.items} />
             {/if}
             {#if data.trails.totalPages > 1}
                 <nav aria-label={$_("dashboard-pagination")} class="dashboard-pagination pt-4">

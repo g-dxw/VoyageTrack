@@ -1,0 +1,42 @@
+.route-cover {
+    --cover-paper: #f2f0ea;
+    --cover-ink: #17181a;
+    --cover-muted: #595d63;
+    --cover-byline: #494c51;
+    --cover-route: #f45b1f;
+    --cover-elevation: var(--cover-ink);
+    --cover-fill: .18;
+    --cover-cursor: var(--cover-route);
+    --cover-highlight: #ae390e;
+    --cover-grid: #d3cec4;
+    --cover-controls: #fffdf8ed;
+    --cover-hover: #f45b1f16;
+    --cover-credits: #63666a;
+    container-type: inline-size;
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    color: var(--cover-ink);
+    background: var(--cover-paper);
+    font-family: "IBMPlexSans", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    line-height: 1.12;
+}
+.dark .route-cover {
+    --cover-paper: #111417;
+    --cover-ink: #f4f2ee;
+    --cover-muted: #adb3bb;
+    --cover-byline: #c2c8cf;
+    --cover-route: #ff611e;
+    --cover-elevation: var(--cover-route);
+    --cover-fill: .33;
+    --cover-cursor: white;
+    --cover-highlight: #ff905a;
+    --cover-grid: #ffffff1a;
+    --cover-controls: #171d23dd;
+    --cover-hover: #ffffff12;
+    --cover-credits: #919aa3;
+}

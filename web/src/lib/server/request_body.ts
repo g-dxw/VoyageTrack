@@ -11,7 +11,7 @@ export const REQUEST_BODY_LIMIT = 1 << 20;
 export const INBOX_BODY_LIMIT = 2 << 20;
 export const LOGIN_BODY_LIMIT = 64 << 10;
 
-function checkDeclaredLength(request: Request, limit: number): void {
+function checkDeclaredLength(request: Request | Response, limit: number): void {
     const value = request.headers.get("content-length");
     if (value === null) return;
     if (!/^\d+$/.test(value)) throw error(400, "invalid_content_length");
@@ -24,7 +24,7 @@ function cancelReader(reader: ReadableStreamDefaultReader<Uint8Array>): void {
 
 type CancelBodyReader = typeof cancelReader;
 
-export async function readBoundedRequestBody(request: Request, limit: number, cancelBody: CancelBodyReader = cancelReader): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBoundedRequestBody(request: Request | Response, limit: number, cancelBody: CancelBodyReader = cancelReader): Promise<Uint8Array<ArrayBuffer>> {
     checkDeclaredLength(request, limit);
     if (!request.body) return new Uint8Array();
     const reader = request.body.getReader();
@@ -55,7 +55,7 @@ export async function readBoundedRequestBody(request: Request, limit: number, ca
     }
 }
 
-export async function readBoundedRequestText(request: Request, limit: number): Promise<string> {
+export async function readBoundedRequestText(request: Request | Response, limit: number): Promise<string> {
     return new TextDecoder().decode(await readBoundedRequestBody(request, limit));
 }
 

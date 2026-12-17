@@ -24,6 +24,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/filesystem"
 	"github.com/pocketbase/pocketbase/tools/router"
 	"github.com/tkrajina/gpxgo/gpx"
+	"pocketbase/services/routeimage"
 	"pocketbase/util"
 )
 
@@ -550,7 +551,7 @@ func operationsDraftCreate(e *core.RequestEvent) error {
 		}
 		id = r.Id
 		if source != nil {
-			for photoIndex, name := range source.GetStringSlice("photos") {
+			for photoIndex, name := range routeimage.WithoutPlaceholder(source.GetStringSlice("photos")) {
 				if photoIndex >= 99 {
 					break
 				}

@@ -13,6 +13,7 @@
     import TrailResultLink from "./trail_result_link.svelte";
     import MergeDialog from "./trail_merge_dialog.svelte";
     import TrailCard from "./trail_card.svelte";
+    import CoverCredits from "./cover/cover_credits.svelte";
     import TrailListItem from "./trail_list_item.svelte";
     import TrailTable from "./trail_table.svelte";
     import SkeletonCard from "../base/skeleton_card.svelte";
@@ -530,6 +531,7 @@
             {/if}
         {/if}
     </div>
+    {#if !loading && display === "cards"}<CoverCredits {trails} />{/if}
     {#if moreResults}{@render moreResults()}{/if}
     {#if !incremental && ((!compactControls && (trails.length || loading)) || pagination.totalPages > 1)}
     <div class="flex items-start flex-wrap lg:flex-nowrap gap-x-6 gap-y-2 mx-4">

@@ -47,7 +47,7 @@ test('the plaza paginates public routes, preserves filters and never fetches a f
         const cards = page.getByTestId('public-trail-card');
         await expect(cards).toHaveCount(12);
         await expect(cards.first()).toContainText(`${seed} Route 01`);
-        await expect(cards.first()).toHaveAttribute('href', `/trail/view/@${actor.preferred_username}/${created[1]}`);
+        await expect(cards.first()).toHaveAttribute('href', `/map/trail/@${actor.preferred_username}/${created[1]}`);
         await expect(page.getByText('13 public routes', { exact: true })).toBeVisible();
         await page.getByRole('button', { name: 'Next page', exact: true }).click();
         await expect(cards).toHaveCount(1);

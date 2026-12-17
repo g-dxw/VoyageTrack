@@ -14,6 +14,7 @@
     import EmptyStateSearch from "#lib/components/empty_states/empty_state_search.svelte";
     import MapWithElevationMaplibre from "#lib/components/trail/map_with_elevation_maplibre.svelte";
     import TrailCard from "#lib/components/publishing/trail_card.svelte";
+    import CoverCredits from "#lib/components/trail/cover/cover_credits.svelte";
     import { publicMapFilter } from "#lib/components/publishing/plaza_query.ts";
     import TrailFilterPanel from "#lib/components/trail/trail_filter_panel.svelte";
     import {
@@ -430,9 +431,11 @@
                 {#if trails.length == 0 && !searchError}
                     <EmptyStateSearch></EmptyStateSearch>
                 {/if}
-                {#each trails.filter(t => t.name !== "") as trail, i}
+                {@const visibleTrails = trails.filter(t => t.name !== "")}
+                {#each visibleTrails as trail}
                     <TrailCard {trail} />
                 {/each}
+                <CoverCredits trails={visibleTrails} />
             {/if}
         {/if}
     </div>

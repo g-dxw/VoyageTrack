@@ -62,9 +62,11 @@ export function measure(lines: Lines) {
     return { lines, length, cumulative, heights };
 }
 export type MeasuredRoute = ReturnType<typeof measure>;
+// A public map already has distances and heights; it need not reconstruct editable GPX records.
+type ProjectableRoute = Pick<MeasuredRoute, "cumulative" | "heights"> & { lines: Pick<Waypoint, "$" | "time">[][] };
 
 /** Project onto a real segment. On a retraced section, prefer the matching photo time or saved pass. */
-export function nearest(route: MeasuredRoute, point: Location, hint?: { time?: Date; distance?: number }) {
+export function nearest(route: ProjectableRoute, point: Location, hint?: { time?: Date; distance?: number }) {
     const scale = Math.cos((point.lat * Math.PI) / 180);
     const photoTime = hint?.time?.getTime();
     let best = Infinity;
@@ -129,7 +131,7 @@ export function nearest(route: MeasuredRoute, point: Location, hint?: { time?: D
 }
 
 // Sorting is a view; never rearrange the writer's chapters, captions or photo references.
-export function waypointRows(blocks: ContentBlock[], route: MeasuredRoute): WaypointRow[] {
+export function waypointRows(blocks: ContentBlock[], route: ProjectableRoute): WaypointRow[] {
     let number = 0;
     return blocks
         .filter((block): block is WaypointBlock => block.type === "waypoint" && !!block.point)

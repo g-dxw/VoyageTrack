@@ -12,8 +12,9 @@
         name?: string;
         track?: Track | null;
         showTitle?: boolean;
+        showCoverPlaceholder?: boolean;
     }
-    let { document, assets, name = "", track = null, showTitle = true }: Props = $props();
+    let { document, assets, name = "", track = null, showTitle = true, showCoverPlaceholder = true }: Props = $props();
     const instanceId = $props.id();
     const uid = instanceId.replace(/[^a-zA-Z0-9_-]/g, "");
     const cover = $derived(assets.find(asset => asset.id === document.coverAssetId));
@@ -40,8 +41,8 @@
             </a>
             {#if cover?.caption}<figcaption class="bg-background px-4 py-3 text-sm text-content/70 wrap-anywhere">{cover.caption}</figcaption>{/if}
         </figure>
-    {:else}
-        <div class="flex aspect-[16/5] min-h-40 flex-col items-center justify-center gap-3 rounded-xl border border-input-border bg-input-background p-6"><img class="h-20 w-32 object-contain" src={emptyStateTrail} alt="" /><p class="text-sm text-content/60">{$_(coverURL ? "publishing-image-unavailable" : "publishing-no-cover")}</p></div>
+    {:else if showCoverPlaceholder || document.coverAssetId}
+        <div class="flex aspect-[16/5] min-h-40 flex-col items-center justify-center gap-3 rounded-xl border border-input-border bg-input-background p-6"><img class="h-20 w-32 object-contain" src={emptyStateTrail} alt="" /><p class="text-sm text-content/60">{$_(coverURL ? "publishing-image-unavailable" : track && !document.coverAssetId ? "operations-no-cover" : "publishing-no-cover")}</p></div>
     {/if}
     {#if sections.length}
         <nav class="flex gap-2 overflow-x-auto rounded-xl border border-input-border p-2" aria-label={$_("publishing-article-contents")}>

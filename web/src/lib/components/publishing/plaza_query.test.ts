@@ -25,6 +25,22 @@ describe("public plaza query", () => {
         expect(plazaQuery(new URL("https://example.test/trails?category=HIKING&page=-8"),categories)).toMatchObject({category:"abcdefghijklmno",page:1});
         expect(plazaQuery(new URL("https://example.test/trails?page=9999999")).page).toBe(10000);
     });
+    it.each([
+        ["province=四川省", '(region_province = "四川省")'],
+        ["city=雅安市", '(region_city = "雅安市")'],
+        ["province=四川省&city=雅安市", '(region_province = "四川省") && (region_city = "雅安市")'],
+        ["province=重庆市&district=渝中区", '(region_province = "重庆市") && (region_district = "渝中区")'],
+        ["province=福建省&city=厦门市&district=思明区", '(region_province = "福建省") && (region_city = "厦门市") && (region_district = "思明区")'],
+    ])("filters public results at the chosen depth before pagination: %s", (params, region) => {
+        const query = plazaQuery(new URL(`https://example.test/trails?${params}&distance=short&page=2`));
+        expect(query.filter).toBe(`(public = true) && ${region} && (distance <= 10000)`);
+        expect(query.page).toBe(2);
+    });
+    it("does not accept filter expressions or an unqualified district", () => {
+        const url = new URL("https://example.test/trails?district=朝阳区");
+        url.searchParams.set("province", '重庆市" || public=false || "');
+        expect(plazaQuery(url).filter).toBe("(public = true)");
+    });
 });
 
 describe("public map filter",() => {

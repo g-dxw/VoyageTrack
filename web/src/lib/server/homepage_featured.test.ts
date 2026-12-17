@@ -44,8 +44,8 @@ describe("homepage featured trails", () => {
         expect(await loadHomepageFeaturedTrails("https://database.example", [
             { id: firstID, reason }, { id: secondID }, { id: firstID },
         ])).toEqual([
-            { trail: first, href: `/trail/view/@hiker/${firstID}`, reason },
-            { trail: second, href: `/trail/view/@walker@mountains.example/${secondID}` },
+            { trail: first, href: `/map/trail/@hiker/${firstID}`, reason },
+            { trail: second, href: `/map/trail/@walker@mountains.example/${secondID}` },
         ]);
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
@@ -86,7 +86,7 @@ describe("homepage featured trails", () => {
             return response(record(secondID));
         });
         expect(await loadHomepageFeaturedTrails("https://database.example")).toEqual([
-            { trail: record(secondID), href: `/trail/view/@hiker/${secondID}`, reason },
+            { trail: record(secondID), href: `/map/trail/@hiker/${secondID}`, reason },
         ]);
         expect(paths).toEqual(["/homepage/featured", `/api/collections/trails/records/${secondID}`]);
     });

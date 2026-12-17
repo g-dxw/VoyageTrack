@@ -1,6 +1,10 @@
 import DOMPurify from "isomorphic-dompurify";
 
 const twoStepsImageURL = /^https:\/\/down-files\.2bulu\.com\/f\/[A-Za-z0-9/?=&%+._~-]+$/;
+// Imported descriptions sometimes contain only a photo URL. Link, do not auto-fetch it.
+export function waypointPhotoLink(value: string): string | undefined {
+    return twoStepsImageURL.test(value) ? value : undefined;
+}
 const forbiddenContentTags = ["style", "form", "input", "button", "select", "textarea"];
 const remoteMediaTags = ["img", "picture", "source", "video", "audio", "track", "iframe", "object", "embed"];
 const remoteMediaAttributes = ["style", "background", "srcset", "sizes", "poster"];
@@ -31,7 +35,7 @@ export function sanitizeWaypointHTML(value: unknown): string {
             return;
         }
         const src = (node as Element).getAttribute("src") ?? "";
-        if (!twoStepsImageURL.test(src)) {
+        if (!waypointPhotoLink(src)) {
             node.parentNode?.removeChild(node);
             return;
         }

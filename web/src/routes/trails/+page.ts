@@ -6,7 +6,7 @@ import { categories_index } from "#lib/stores/category_store.ts";
 import { orderedCatalog } from "#lib/models/site_settings.ts";
 import { plazaQuery } from "#lib/components/publishing/plaza_query.ts";
 
-export const load: PageLoad = async ({ url, fetch, parent }) => {
+export const load: PageLoad = async ({ url, fetch, parent, data }) => {
     const [catalog, {siteSettings}] = await Promise.all([categories_index(fetch), parent()]);
     const categories = orderedCatalog(catalog, siteSettings.categories.categories).filter(item => item.visible);
     const query = plazaQuery(url, categories);
@@ -18,5 +18,5 @@ export const load: PageLoad = async ({ url, fetch, parent }) => {
     trails.items = trails.items.filter(trail => trail.public === true);
     // Approval updates the trail summary and cover in the same transaction.
     // Reserve full article and gallery downloads for the detail view.
-    return { trails, categories, query };
+    return { trails, categories, query, regions: data?.regions ?? null };
 };
