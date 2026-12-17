@@ -1,9 +1,12 @@
-import { fixtureAdministrator } from '../../components/operations-fixture';
+import { fixtureAdministrator, fixtureBaseURL } from '../../components/operations-fixture';
 import { expect, test } from '../../fixtures';
 
 test('shows numbered waypoints in the viewer and keeps print markers off the profile', async ({ page, context }) => {
-    // The viewer's numbered pins also work on its local outline without a tile service.
-    await context.route('https://tiles.openfreemap.org/**', route => route.abort());
+    // Keep the real vector map and pins, but serve empty tiles without an external network dependency.
+    await context.route('https://tiles.openfreemap.org/planet', route => route.fulfill({ json: {
+        tilejson: '3.0.0', tiles: [`${fixtureBaseURL}/test-tiles/{z}/{x}/{y}.pbf`], maxzoom: 14,
+    } }));
+    await context.route('**/test-tiles/**', route => route.fulfill({ contentType: 'application/vnd.mapbox-vector-tile', body: Buffer.alloc(0) }));
     await context.route('**/styles/ofm.json', route => route.fulfill({ json: {
         version: 8,
         sources: {},

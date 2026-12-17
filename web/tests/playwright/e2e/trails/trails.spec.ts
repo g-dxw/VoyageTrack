@@ -68,7 +68,7 @@ test('the plaza paginates public routes, preserves filters and never fetches a f
         ]);
         expect(article.status()).toBe(404);
         expect((await article.json()).message).toBe('operations_not_found');
-        await expect(page.getByRole('heading', { name: `${seed} Route 01`, exact: true }).first()).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: `${seed} Route 01`, exact: true })).toBeVisible();
         await expect(page.locator('a[href^="/trail/edit"]')).toHaveCount(0);
     } finally {
         for (const id of created) expect.soft((await admin.delete(`/api/collections/trails/records/${id}`)).ok()).toBe(true);

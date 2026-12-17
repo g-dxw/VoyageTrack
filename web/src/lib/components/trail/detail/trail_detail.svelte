@@ -109,7 +109,7 @@
                 <Avatar.Fallback class="bg-secondary font-semibold text-secondary-foreground">{author[0]?.toUpperCase()}</Avatar.Fallback>
             </Avatar.Root>
             <div class="min-w-0 flex-1">
-                <div class="mobile-title mb-1 text-xl font-bold tracking-tight wrap-anywhere">{name}</div>
+                <h1 class="mobile-title mb-1 text-xl font-bold tracking-tight wrap-anywhere">{name}</h1>
                 <div class="flex items-center gap-2">
                     <span class="truncate font-semibold">{author}</span>
                     {#if !trail.public}<span class="category">{$_('publishing-private-route')}</span>{/if}
@@ -182,7 +182,7 @@
     @media (width < 54rem) {
         .trail-detail { --panel-gutter: 1.15rem; flex: none; display: block; }
         header { padding: .35rem .75rem .35rem .45rem; }
-        .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
+        .title { display: none; }
         .map-column { height: clamp(23rem, 57svh, 40rem); }
         aside { border: 0; overflow: visible; }
         .author { flex-direction: row-reverse; padding-block: 1.1rem; }
