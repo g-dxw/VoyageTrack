@@ -1,4 +1,6 @@
 <script lang="ts">
+    import RouteCover from "#lib/components/trail/cover/route_cover.svelte";
+    import { useMapCover } from "#lib/components/trail/cover/track.ts";
     import emptyStateTrailDark from "#lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
     import emptyStateTrailLight from "#lib/assets/svgs/empty_states/empty_state_trail_light.svg";
     import type { FeaturedTrail } from "#lib/models/featured_trail.ts";
@@ -17,6 +19,7 @@
         return [preferred, ...photos].find((item) => typeof item === "string" && item.length > 0 && !isVideoURL(item));
     });
     const thumbnail = $derived(photo ? getFileURL(trail, photo, "600x0") : "");
+    const mapCover = $derived(useMapCover(trail));
     const reason = $derived(featured.reason?.[$locale?.startsWith("zh") ? "zh" : "en"]);
     const hasDistance = $derived(typeof trail.distance === "number" && Number.isFinite(trail.distance) && trail.distance > 0);
     const hasElevation = $derived(typeof trail.elevation_gain === "number" && Number.isFinite(trail.elevation_gain) && trail.elevation_gain >= 0);
@@ -28,8 +31,10 @@
     class="featured-card group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-input-border bg-background text-content"
     data-testid="home-featured-card"
 >
-    <div class="relative aspect-[3/2] shrink-0 overflow-hidden bg-input-background">
-        {#if thumbnail && failedThumbnail !== thumbnail}
+    <div class="relative {mapCover ? 'aspect-[3/4]' : 'aspect-[3/2]'} shrink-0 overflow-hidden bg-input-background">
+        {#if mapCover}
+            <RouteCover {trail} />
+        {:else if thumbnail && failedThumbnail !== thumbnail}
             <img
                 class="h-full w-full object-cover"
                 src={thumbnail}

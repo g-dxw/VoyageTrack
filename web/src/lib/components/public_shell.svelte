@@ -38,6 +38,13 @@
     });
 </script>
 
+{#if !page.error && (page.route.id === "/map/trail/[handle]/[id]" || page.route.id === "/trail/view/[handle]/[id]")}
+    <!-- The trail viewer supplies its own single toolbar and scrollable information pane. -->
+    <div class="flex h-dvh min-w-0 flex-1 flex-col">
+        <AnnouncementBanner {instance} {dismissed} />
+        {@render children()}
+    </div>
+{:else}
 <NavBar home="/" title="VoyageTrack" navigation={$_("publishing-main-navigation")} navId="nav-bar-links" {groups}>
     {#snippet footer()}
         {#if sidebar.isMobile}<HeaderActions {account} surface="drawer" />{/if}
@@ -77,3 +84,4 @@
     </div>
     <Footer {instance} />
 </div>
+{/if}

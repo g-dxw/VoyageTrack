@@ -11,6 +11,7 @@
     } from "#lib/components/base/search.svelte";
     import FloatingIsland from "#lib/components/3D/floating_island.svelte";
     import FeaturedTrailCard from "#lib/components/trail/featured_trail_card.svelte";
+    import CoverCredits from "#lib/components/trail/cover/cover_credits.svelte";
     import {
         defaultTrailSearchAttributes,
         type TrailSearchResult,
@@ -108,7 +109,7 @@
 
     function handleSearchClick(item: SearchItem) {
         if (item.icon == "route") {
-            goto(`/trail/view/${item.value}`);
+            goto(`/map/trail/${item.value}`);
         } else if (item.icon == "layer-group") {
             goto(`/lists/${item.value}`);
         } else if (item.value.preferred_username) {
@@ -179,6 +180,7 @@
                     <li class="min-w-0"><FeaturedTrailCard {featured} /></li>
                 {/each}
             </ul>
+            <CoverCredits trails={data.featuredTrails.map(featured => featured.trail)} />
         {:else}
             <Empty.Root class="min-h-60 border border-solid border-border bg-muted" data-testid="home-featured-empty">
                 <Empty.Media variant="icon" class="size-12 bg-accent text-accent-foreground"><Mountain class="size-6" /></Empty.Media>

@@ -22,6 +22,9 @@ class Trail {
     id?: string;
     name: string;
     location?: string;
+    readonly region_province?: string;
+    readonly region_city?: string;
+    readonly region_district?: string;
     date?: string;
     public: boolean;
     completed: boolean;

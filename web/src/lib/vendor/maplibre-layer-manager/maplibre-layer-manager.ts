@@ -15,13 +15,15 @@ export class LayerManager {
     private overpassActionFactory?: OverpassPopupActionFactory;
 
     private readonly styles: typeof baseMapStyles;
+    private readonly stateKey: string;
 
-    constructor(map: M.Map, options?: { overpassActionFactory?: OverpassPopupActionFactory, styles?: typeof baseMapStyles, base?: string }) {
+    constructor(map: M.Map, options?: { overpassActionFactory?: OverpassPopupActionFactory, styles?: typeof baseMapStyles, base?: string, stateKey?: string }) {
         this.styles = options?.styles ?? baseMapStyles;
         this.map = map;
         this.overpassActionFactory = options?.overpassActionFactory;
 
-        const storedMapState = localStorage.getItem("map-state")
+        this.stateKey = options?.stateKey ?? "map-state";
+        const storedMapState = localStorage.getItem(this.stateKey)
         if (storedMapState) {
             this.state = JSON.parse(storedMapState)
 
@@ -30,7 +32,7 @@ export class LayerManager {
                 this.state.pois.amenity = this.state.pois.ammenity;
                 delete this.state.pois.ammenity;
 
-                localStorage.setItem('map-state', JSON.stringify(this.state));
+                localStorage.setItem(this.stateKey, JSON.stringify(this.state));
             }
         } else {
             this.state = defaultMapState
@@ -82,7 +84,7 @@ export class LayerManager {
         this.updateOverpassLayer(newState);
 
         this.state = newState
-        localStorage.setItem("map-state", JSON.stringify(this.state));
+        localStorage.setItem(this.stateKey, JSON.stringify(this.state));
     }
 
     updateOverpassLayerAfterMapMoveBinded = this.updateOverpassLayerAfterMapMove.bind(this);

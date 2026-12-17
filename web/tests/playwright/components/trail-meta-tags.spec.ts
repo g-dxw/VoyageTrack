@@ -59,8 +59,11 @@ for (const dev of componentDevModes) {
                 ]);
                 await page.getByTestId('map-control').click();
                 await expect(page.getByTestId('map-control')).toHaveText('Map Trail: 1');
-                const destination = route === 'trail/view' ? '/map/trail/%40fixture/testtrail000001' : '/trail/view/%40fixture/testtrail000001';
-                await expect(page.getByRole('link', { name: route === 'trail/view' ? 'publishing-view-map' : 'publishing-back-to-article', exact: true }).first()).toHaveAttribute('href', destination);
+                const destination = new URL('/map/trail/@fixture/testtrail000001', page.url()).href;
+                await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', destination);
+                await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', destination);
+                await expect(page.getByTestId('trail-detail')).toHaveCount(1);
+                await expect(page.locator('a[href^="/map/trail/"], a[href^="/trail/view/"]')).toHaveCount(0);
                 await expect(page.locator('a[href^="/trail/edit/"], button[name="delete"]')).toHaveCount(0);
                 expect(await page.evaluate(() => (window as any).inspectSourceTags())).toEqual([
                     { id: 'firsttag0000001', name: 'Berg Tour' },

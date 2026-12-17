@@ -1,17 +1,17 @@
 <script lang="ts">
+    import RouteCover from "#lib/components/trail/cover/route_cover.svelte";
+    import { useMapCover } from "#lib/components/trail/cover/track.ts";
+    import { coverByline } from "#lib/components/trail/cover/metadata.ts";
     import type { Trail } from "#lib/models/trail.ts";
-    import { formatDistance, formatElevation, formatHTMLAsText } from "#lib/util/format_util.ts";
+    import { formatHTMLAsText } from "#lib/util/format_util.ts";
     import { getFileURL } from "#lib/util/file_util.ts";
-    import { Badge } from "#lib/components/ui/badge/index.ts";
-    import * as Card from "#lib/components/ui/card/index.ts";
     import Mountain from "@lucide/svelte/icons/mountain-snow";
     import ArrowRight from "@lucide/svelte/icons/arrow-right";
-    import Route from "@lucide/svelte/icons/route";
-    import TrendingUp from "@lucide/svelte/icons/trending-up";
     import { _ } from "svelte-i18n";
+
     let { trail }: { trail: Trail } = $props();
     const href = $derived(
-        `/trail/view/@${encodeURIComponent(trail.expand?.author?.preferred_username || trail.expand?.author?.username || trail.author) + (trail.domain ? `@${encodeURIComponent(trail.domain)}` : "")}/${trail.id}`
+        `/map/trail/@${encodeURIComponent(trail.expand?.author?.preferred_username || trail.expand?.author?.username || trail.author) + (trail.domain ? `@${encodeURIComponent(trail.domain)}` : "")}/${trail.id}`
     );
     const photo = $derived(trail.photos?.[trail.thumbnail ?? 0] ?? trail.photos?.[0]);
     const source = $derived(getFileURL(trail, photo, photo?.toLowerCase().endsWith(".svg") ? undefined : "600x0"));
@@ -21,60 +21,51 @@
 <a
     {href}
     data-sveltekit-preload-data="tap"
-    class="group min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+    class="plaza-card relative isolate block aspect-[3/4] w-full min-w-0 overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+    aria-label="{trail.name} · {$_('publishing-read-route')}"
     data-testid="public-trail-card"
 >
-    <Card.Root class="h-full pt-0 transition-shadow group-hover:shadow-md group-hover:ring-primary/50">
-        <div class="relative aspect-[16/9] overflow-hidden bg-muted">
-            {#if source && failed !== source}
-                <img
-                    src={source}
-                    alt={trail.name}
-                    loading="lazy"
-                    width="640"
-                    height="360"
-                    class="size-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105"
-                    onerror={() => (failed = source)}
-                />
-            {:else}
-                <div class="flex h-full flex-col items-center justify-center gap-2 p-4 text-muted-foreground">
-                    <Mountain class="size-12 text-accent-foreground" strokeWidth={1.25} />{$_("publishing-no-cover")}
-                </div>
-            {/if}
-            {#if trail.expand?.category?.name}<Badge
-                    variant="outline"
-                    class="absolute top-3 left-3 max-w-4/5 bg-background/95"
-                >
-                    {trail.expand.category.name}
-                </Badge>{/if}
+    {#if useMapCover(trail)}
+        <RouteCover {trail} titleAs="h2" />
+    {:else}
+        {#if source && failed !== source}
+            <img src={source} alt="" loading="lazy" width="640" height="853" class="photo size-full object-cover" onerror={() => (failed = source)} />
+        {:else}
+            <div class="flex h-full flex-col items-center justify-center gap-2 pb-12 text-muted-foreground">
+                <Mountain class="size-12" strokeWidth={1.25} />{$_("publishing-no-cover")}
+            </div>
+        {/if}
+        {@const byline = coverByline(trail)}
+        <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 via-black/65 to-transparent px-5 pt-20 pb-5 text-white">
+            <h2 class="line-clamp-2 text-xl font-semibold wrap-anywhere">{trail.name}</h2>
+            {#if byline}<p class="mt-1 truncate text-xs text-white/80">{byline}</p>{/if}
+            {#if trail.description}<p class="mt-2 line-clamp-2 text-sm wrap-anywhere text-white/90">{formatHTMLAsText(trail.description)}</p>{/if}
         </div>
-        <Card.Content class="flex flex-1 flex-col gap-3">
-            <h2 class="line-clamp-2 text-xl font-semibold wrap-anywhere group-hover:text-accent-foreground">{trail.name}</h2>
-            <p class="line-clamp-2 min-h-10 text-muted-foreground wrap-anywhere">
-                {formatHTMLAsText(trail.description || "") || $_("publishing-route-summary-fallback")}
-            </p>
-            <dl class="mt-auto flex flex-wrap gap-x-5 gap-y-1 font-semibold tabular-nums">
-                <div class="flex items-center gap-1.5">
-                    <dt><Route class="size-4 text-accent-foreground" /><span class="sr-only">{$_("distance")}</span></dt>
-                    <dd>{formatDistance(trail.distance)}</dd>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <dt>
-                        <TrendingUp class="size-4 text-accent-foreground" /><span class="sr-only">
-                            {$_("elevation-gain")}
-                        </span>
-                    </dt>
-                    <dd>{formatElevation(trail.elevation_gain)}</dd>
-                </div>
-            </dl>
-            <p class="flex items-center justify-between gap-2 border-t border-border pt-3 text-sm">
-                <span class="truncate text-muted-foreground">
-                    {trail.expand?.author?.preferred_username || $_("publishing-route-author")}
-                </span>
-                <span class="inline-flex shrink-0 items-center gap-1 font-medium text-accent-foreground">
-                    {$_("publishing-read-route")}<ArrowRight class="size-4" />
-                </span>
-            </p>
-        </Card.Content>
-    </Card.Root>
+    {/if}
+    <span class="details" aria-hidden="true">
+        <span class="inline-flex items-center gap-2 rounded-full bg-popover px-5 py-3 text-sm font-semibold text-popover-foreground shadow-lg ring-1 ring-foreground/10">
+            {$_("publishing-read-route")}<ArrowRight size={17} class="text-primary" />
+        </span>
+    </span>
 </a>
+
+<style>
+    .details {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding-bottom: 10%;
+        background: radial-gradient(ellipse at 50% 46%, rgba(var(--background), .55), transparent 65%);
+        opacity: var(--show-details, 0);
+        pointer-events: none;
+    }
+    .plaza-card:focus-visible { --show-details: 1; --cover-zoom: 1.07; }
+    @media (hover: hover) {
+        .plaza-card:hover { --show-details: 1; --cover-zoom: 1.07; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        .photo { transform: scale(var(--cover-zoom, 1)); transition: transform .46s cubic-bezier(.2,.65,.3,1); }
+        .details { transition: opacity .2s ease; }
+    }
+</style>

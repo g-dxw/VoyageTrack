@@ -1,7 +1,12 @@
-import { fixtureAdministrator } from '../../components/operations-fixture';
+import { fixtureAdministrator, fixtureBaseURL } from '../../components/operations-fixture';
 import { expect, test } from '../../fixtures';
 
-test('omits chart waypoint markers only in the print preview', async ({ page, context }) => {
+test('shows numbered waypoints in the viewer and keeps print markers off the profile', async ({ page, context }) => {
+    // Keep the real vector map and pins, but serve empty tiles without an external network dependency.
+    await context.route('https://tiles.openfreemap.org/planet', route => route.fulfill({ json: {
+        tilejson: '3.0.0', tiles: [`${fixtureBaseURL}/test-tiles/{z}/{x}/{y}.pbf`], maxzoom: 14,
+    } }));
+    await context.route('**/test-tiles/**', route => route.fulfill({ contentType: 'application/vnd.mapbox-vector-tile', body: Buffer.alloc(0) }));
     await context.route('**/styles/ofm.json', route => route.fulfill({ json: {
         version: 8,
         sources: {},
@@ -43,8 +48,10 @@ test('omits chart waypoint markers only in the print preview', async ({ page, co
         const trailPath = `/map/trail/@Test/${id}`;
 
         await page.goto(trailPath);
-        await expect(page.locator(`.wp-marker .tooltip[data-title="${name}"]`)).toBeVisible();
-        await expect(page.locator(mapMarker)).toBeVisible();
+        const viewer = page.getByTestId('detail-map');
+        await expect(viewer.getByRole('slider')).toBeVisible();
+        await viewer.getByRole('button', { name: `1 · ${name}`, exact: true }).click();
+        await expect(page.getByTestId('stop-list').locator('[aria-pressed=true]')).toContainText(name);
 
         await page.goto(`${trailPath}/print`);
         await expect(page.locator('#elevation-profile-chart')).toBeVisible();

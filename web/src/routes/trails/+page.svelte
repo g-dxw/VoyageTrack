@@ -10,6 +10,11 @@
     import MetaTags from "#lib/components/base/meta_tags.svelte";
     import Pagination from "#lib/components/base/pagination.svelte";
     import TrailCard from "#lib/components/publishing/trail_card.svelte";
+    import PlazaRegionFilter from "#lib/components/publishing/plaza_region_filter.svelte";
+    import { regionKeys } from "#lib/components/publishing/plaza_query.ts";
+    import MapPin from "@lucide/svelte/icons/map-pin";
+    import X from "@lucide/svelte/icons/x";
+    import CoverCredits from "#lib/components/trail/cover/cover_credits.svelte";
     import { Button } from "#lib/components/ui/button/index.ts";
     import { Input } from "#lib/components/ui/input/index.ts";
     import { Label } from "#lib/components/ui/label/index.ts";
@@ -29,9 +34,16 @@
     const placement = $derived(normalizeTrailSearchFilterSections(data.siteSettings.search));
     const common = $derived(filterKeys.filter((key) => placement[plazaFilters[key]] === "general"));
     const advanced = $derived(filterKeys.filter((key) => placement[plazaFilters[key]] === "advanced"));
-    const filters = $derived(filterKeys.filter((key) => data.query[key]).length);
+    const region = $derived([...new Set(regionKeys.map(key => data.query.region[key]).filter(Boolean))].join(" · "));
+    const filters = $derived(filterKeys.filter((key) => data.query[key]).length + (region ? 1 : 0));
     const filtered = $derived(filters > 0 || !!data.query.q || data.query.sort !== "-created");
     afterNavigate(() => (filtersOpen = false));
+    function clearRegion() {
+        const params = new URLSearchParams(page.url.search);
+        for (const key of regionKeys) params.delete(key);
+        params.delete("page");
+        return params.size ? `/trails?${params}` : "/trails";
+    }
     function paginate(next: number) {
         const url = new URL(page.url.href);
         url.searchParams.set("page", String(next));
@@ -98,6 +110,9 @@
             {#each filterKeys as key}
                 {#if data.query[key]}<input type="hidden" name={key} value={data.query[key]} />{/if}
             {/each}
+            {#each regionKeys as key}
+                {#if data.query.region[key]}<input type="hidden" name={key} value={data.query.region[key]} />{/if}
+            {/each}
             <Button class="h-11 px-6" type="submit">{$_("publishing-search")}</Button>
             <div class="flex w-full items-center gap-3 @2xl/public:w-auto">
                 <Sheet.Trigger>
@@ -124,27 +139,30 @@
                 </NativeSelect.Root>
             </div>
         </form>
-        <Sheet.Content class="overflow-y-auto p-5 sm:p-6">
+        <Sheet.Content class="overflow-hidden p-5 sm:p-6">
             <Sheet.Header class="p-0 pr-8">
                 <Sheet.Title>{$_("publishing-filter-routes")}</Sheet.Title>
                 <Sheet.Description class="sr-only">{$_("publishing-plaza-description")}</Sheet.Description>
             </Sheet.Header>
-            <form action="/trails" method="GET" class="flex flex-1 flex-col gap-5 pt-4">
+            <form action="/trails" method="GET" class="flex min-h-0 flex-1 flex-col gap-5">
                 <input type="hidden" name="q" value={query} />
                 <input type="hidden" name="sort" value={sort} />
-                {#each common as key}{@render field(key)}{/each}
-                {#if advanced.length}
-                    <Collapsible.Root open={!common.length || advanced.some((key) => !!data.query[key])}>
-                        <Collapsible.Trigger
-                            class="flex min-h-10 w-full items-center justify-between text-sm font-medium data-[state=open]:[&_svg]:rotate-180"
-                        >
-                            {$_("trail-search-more")}<ChevronDown class="size-4" />
-                        </Collapsible.Trigger>
-                        <Collapsible.Content forceMount class="space-y-5 pt-2 data-[state=closed]:hidden">
-                            {#each advanced as key}{@render field(key)}{/each}
-                        </Collapsible.Content>
-                    </Collapsible.Root>
-                {/if}
+                <div class="-mx-2 min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-2 pt-4 pb-2">
+                    <PlazaRegionFilter regions={data.regions} selected={data.query.region} />
+                    {#each common as key}{@render field(key)}{/each}
+                    {#if advanced.length}
+                        <Collapsible.Root open={!common.length || advanced.some((key) => !!data.query[key])}>
+                            <Collapsible.Trigger
+                                class="flex min-h-10 w-full items-center justify-between text-sm font-medium data-[state=open]:[&_svg]:rotate-180"
+                            >
+                                {$_("trail-search-more")}<ChevronDown class="size-4" />
+                            </Collapsible.Trigger>
+                            <Collapsible.Content forceMount class="space-y-5 pt-2 data-[state=closed]:hidden">
+                                {#each advanced as key}{@render field(key)}{/each}
+                            </Collapsible.Content>
+                        </Collapsible.Root>
+                    {/if}
+                </div>
                 <Sheet.Footer class="gap-2 p-0">
                     <Button type="submit" class="h-11">{$_("publishing-apply-filters")}</Button>
                     <Button href="/trails" variant="outline" class="h-11">{$_("publishing-clear-filters")}</Button>
@@ -152,14 +170,20 @@
             </form>
         </Sheet.Content>
     </Sheet.Root>
-    <div class="flex min-h-9 items-center justify-between gap-3 text-sm">
+    <div class="flex min-h-9 flex-wrap items-center gap-3 text-sm">
         <p class="text-muted-foreground">{$_("publishing-results", { values: { count: data.trails.totalItems } })}</p>
-        {#if filtered}<Button href="/trails" variant="link">{$_("publishing-clear-filters")}</Button>{/if}
+        {#if region}
+            <a class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-medium hover:bg-accent" href={clearRegion()} aria-label="{$_('clear')} · {region}">
+                <MapPin class="size-3.5 shrink-0" />{region}<X class="size-3.5 shrink-0" />
+            </a>
+        {/if}
+        {#if filtered}<Button class="ml-auto" href="/trails" variant="link">{$_("publishing-clear-filters")}</Button>{/if}
     </div>
     {#if data.trails.items.length}
         <div class="grid gap-5 @2xl/public:grid-cols-2 @5xl/public:grid-cols-3">
             {#each data.trails.items as trail (trail.id)}<TrailCard {trail} />{/each}
         </div>
+        <CoverCredits trails={data.trails.items} />
     {:else}
         <Empty.Root class="min-h-72 border border-border bg-muted/50">
             <Empty.Header>

@@ -22,7 +22,7 @@ credential to author or approve on behalf of the current user.
 - `routes/api/v1/operations/[...path]/+server.ts`: allow-listed GET, POST, PUT,
   PATCH and DELETE forwarding to the same suffix below PocketBase `/operations/`.
 - `components/publishing/article_renderer.svelte`:
-  `{ document: ArticleDocument; assets: Asset[]; name?: string; track?: Track | null; showTitle?: boolean }`.
+  `{ document: ArticleDocument; assets: Asset[]; name?: string; track?: Track | null; showTitle?: boolean; mapCover?: Snippet }`.
 - `components/publishing/track_preview.svelte`: authenticated GPX fetch/parse;
   `readonly_map.svelte` binds GPX to a preview Trail via `map_preview.ts`.
 
@@ -161,9 +161,45 @@ type Permissions = { canOperate: boolean; canReview: boolean };
   the approved list for readers. An empty list overrides GPX and legacy points.
 - Plaza cards use the title, summary and cover copied to the trail at approval.
   Do not load a full article for every card.
+- `components/trail/cover/route_cover.svelte` renders the default 3:4 cover in
+  MapLibre, HTML and SVG, without an image renderer or background job. Only
+  public routes with no author-selected artwork use it. Author-selected artwork
+  stays in the article. The interactive viewer shares the palette, line and profile,
+  not the 3:4 layout or the lightweight card map instance.
+- `/map/trail/[handle]/[id]` is the canonical viewer for the plaza, homepage and
+  sharing. `/trail/view/[handle]/[id]` remains a compatible entry using the same
+  loader and component. Do not link the two views to each other. Keep `/print`
+  independent. The viewer has one toolbar and one full-width `ReadonlyMap` with
+  basemap switching, geolocation and configuration-gated terrain/sandbox controls.
+  Public tracks default to TraceBloom; private tracks use the site basemap and
+  skip public cover and geocoding calls. Reuse the loaded GPX for all interactions.
+  Keep the profile directly below the interactive map, not in the independently
+  scrolling information pane. Narrow screens stack map, profile, then information.
+  Show the editor's numbered stops by default, clustering dense points on zoom.
+  Text-only and map-hidden stops remain in the list without a numbered marker.
+  Browser bookmarks and share URLs are public-route-only and omit query tokens.
+- List cards show the stored polyline first. Visible cards mount a noninteractive
+  map, fetch `GET /api/v1/trail/{id}/cover` (public default covers only, at most
+  480 samples, no raw XML, timestamps or notes) and release the map offscreen.
+  If tiles fail, keep the vector outline and measurements; allow retry on detail.
+- A plaza card is one 3:4 link, with no separate details panel. Hover and keyboard
+  focus reveal the detail action; only the map or photo scales. The map byline
+  uses location, route date and author. Prefer the author's location, then the
+  locally resolved start area. Only when both are missing may a visible public map
+  send one point rounded to two decimal places to the reverse-geocoding proxy,
+  not the GPX. A failed lookup must not block rendering or navigation.
+- Prefer published measurements. Use the file moving timer or moving intervals
+  on the original segments, never wall-clock duration, for motion and pace.
+  Missing values stay unavailable; distinguish estimated and assigned difficulty.
 - Plaza/map queries always constrain public=true, including authenticated users.
   Preserve existing public/private records and URLs; do not synthesize approval
   history or mix private/shared results into the public plaza.
+- The plaza filters by start area before pagination. Province and city are each
+  valid stopping points; municipalities skip the duplicate city. Use the grouped
+  `public_trail_regions` view with the same category exclusions as the list.
+  Apply `1797508800_public_trail_regions.go` before Web: it backfills public
+  starts from WGS84 coordinates offline, falling back to unambiguous legacy
+  locations. Saves refresh these fields; making a route private clears them.
 - Personal settings contain profile, account, privacy (including optional automatic
   geolocation), language/units and notifications. Web discovery is configured under
   `/admin/settings/map`, `/admin/settings/search` and `/admin/settings/categories`.
@@ -223,8 +259,8 @@ type Permissions = { canOperate: boolean; canReview: boolean };
 - Good: an operator saves ordered text/media/point blocks, submits, receives a
   return reason, edits and resubmits; a reviewer approves that frozen version;
   anonymous users see the approved article and its map.
-- Base: a valid GPX with a required submission summary and no cover publishes
-  using the consistent missing-cover state. Existing legacy public articles
+- Base: a valid GPX with a required submission summary and no selected cover
+  publishes with the live route cover. Existing legacy public articles
   remain readable when their publication endpoint returns 404.
 - Bad: a stale editor overwrites a newer version; an old review reads a newer
   draft GPX; a publication service outage is presented as missing rich content;

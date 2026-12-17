@@ -45,7 +45,7 @@ export async function buildTrailModalFixture(dev: boolean, pairSource?: string, 
                 if (id === '\0fixture:environment') return 'export const browser = true;';
                 if (id === '\0fixture:public-environment') return 'export const PUBLIC_POCKETBASE_URL = \'https://a.example\'; export const PUBLIC_TIANDITU_KEY = undefined; export const PUBLIC_MAP_MAX_POLYLINES = undefined; export const PUBLIC_PRIVATE_INSTANCE = undefined;';
                 if (id === '\0fixture:state') return 'export const page = { url: new URL(location.href), params: {}, data: {} };';
-                if (id === '\0fixture:navigation') return 'export function goto() {}';
+                if (id === '\0fixture:navigation') return 'export function goto() {} export function afterNavigate() {}';
                 if (id === '\0fixture:i18n') return `
                     import { writable } from 'svelte/store';
                     export const _ = writable((key, options) => key === 'trail-results-select-trail' ? 'Select ' + options.values.name : key);
@@ -60,9 +60,13 @@ export async function buildTrailModalFixture(dev: boolean, pairSource?: string, 
                     export const trail = writable({});
                     export async function trails_show(id) { return { id, name: id }; }
                 `;
-                if (id === resolve(root, 'src/lib/stores/search_store.ts')) return 'export async function searchActors() { return []; }';
+                if (id === resolve(root, 'src/lib/stores/search_store.ts')) return `
+                    export async function searchActors() { return []; }
+                    export async function searchLocationReverseStructured() { return null; }
+                `;
                 if (id === '\0fixture:toast') return 'export function show_toast(toast) { (window.toasts ??= []).push(toast); }';
 
+                if (id.endsWith('.svelte.js')) return compileModule(await readFile(id, 'utf8'), { filename: id, generate: 'client', dev }).js.code;
                 if (id.endsWith('.svelte.ts')) return compileModule((await transformWithOxc(sourceStubs[id] ?? await readFile(id, 'utf8'), id, { lang: 'ts', target: 'esnext' })).code, { filename: id, generate: 'client', dev }).js.code;
                 let source: string;
                 if (id in sourceStubs) source = sourceStubs[id];

@@ -3,6 +3,7 @@ module pocketbase
 go 1.25.0
 
 require (
+	github.com/13Cohen/GeoToolCN/packages/go/v3 v3.1.1
 	github.com/doyensec/safeurl v0.2.5
 	github.com/extism/go-sdk v1.7.1
 	github.com/gabriel-vasile/mimetype v1.4.16

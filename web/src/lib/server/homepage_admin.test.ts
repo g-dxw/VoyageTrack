@@ -126,7 +126,7 @@ describe("homepage editor server boundary with the real PocketBase SDK", () => {
         expect(result.status).toBe(200);
         expect(await result.json()).toEqual({
             revision: 4,
-            items: [{ id: firstID, reason, featured: { trail: record(), href: `/trail/view/@hiker/${firstID}`, reason } }],
+            items: [{ id: firstID, reason, featured: { trail: record(), href: `/map/trail/@hiker/${firstID}`, reason } }],
         });
         expect(result.headers.get("cache-control")).toBe("private, no-store");
         expect(result.headers.get("vary")).toBe("Cookie, Authorization");
@@ -213,7 +213,7 @@ describe("homepage editor server boundary with the real PocketBase SDK", () => {
         const event = eventFor({ method: "GET", path: "/api/v1/admin/featured/candidates?q=Actual&page=2&author=another&category=hidden" });
         const result = await getCandidates(event as unknown as Parameters<typeof getCandidates>[0]);
         expect(result.status).toBe(200);
-        expect(await result.json()).toMatchObject({ page: 2, items: [{ trail: record(), href: `/trail/view/@hiker/${firstID}` }] });
+        expect(await result.json()).toMatchObject({ page: 2, items: [{ trail: record(), href: `/map/trail/@hiker/${firstID}` }] });
         // Four record reads follow the permission request and anonymous list.
         expect(fetchMock).toHaveBeenCalledTimes(6);
     });

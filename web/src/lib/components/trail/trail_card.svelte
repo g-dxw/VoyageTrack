@@ -1,4 +1,6 @@
 <script lang="ts">
+    import RouteCover from "#lib/components/trail/cover/route_cover.svelte";
+    import { useMapCover } from "#lib/components/trail/cover/track.ts";
     import emptyStateTrailDark from "#lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
     import emptyStateTrailLight from "#lib/assets/svgs/empty_states/empty_state_trail_light.svg";
     import type { Trail } from "#lib/models/trail.ts";
@@ -35,15 +37,9 @@
 
     // Without a photo, both placeholders render and CSS picks one by theme,
     // so the server-rendered markup matches the client in either theme.
-    let thumbnail = $derived(
-        trail.photos.length
-            ? getFileURL(
-                  trail,
-                  trail.photos.at(trail.thumbnail ?? 0) ?? trail.photos[0],
-                  "600x0",
-              )
-            : null,
-    );
+    const photo = $derived(trail.photos.at(trail.thumbnail ?? 0) ?? trail.photos[0]);
+    const mapCover = $derived(useMapCover(trail));
+    const thumbnail = $derived(photo ? getFileURL(trail, photo, "600x0") : null);
 
     let trailIsShared = $derived(
         (trail.expand?.trail_share_via_trail?.length ?? 0) > 0,
@@ -69,9 +65,11 @@
     role="listitem"
 >
     <div
-        class="relative w-full h-36 shrink-0 overflow-hidden rounded-t-2xl"
+        class="relative w-full {mapCover ? 'aspect-[3/4]' : 'h-36'} shrink-0 overflow-hidden rounded-t-2xl"
     >
-        {#if !thumbnail}
+        {#if mapCover}
+            <RouteCover {trail} />
+        {:else if !thumbnail}
             <img
                 loading="lazy"
                 class="header-img w-full h-full dark:hidden"
@@ -105,7 +103,7 @@
     </div>
     {#if (trail.public || trailIsShared) && $currentUser}
         <div
-            class="flex absolute top-4 right-4 {trail.public && trailIsShared
+            class="flex absolute {mapCover ? 'top-[15%]' : 'top-4'} right-4 {trail.public && trailIsShared
                 ? 'w-14'
                 : 'w-8'} h-8 rounded-full items-center justify-center bg-background text-content"
         >
@@ -127,10 +125,7 @@
     {/if}
     {#if $currentUser && trail.like_count > 0}
         <div
-            class="flex absolute items-center justify-center {trailIsShared ||
-            trail.public
-                ? 'top-14'
-                : 'top-4'} right-4 bg-background w-8 h-8 rounded-full"
+            class="flex absolute items-center justify-center {mapCover ? 'top-[15%]' : 'top-4'} {trailIsShared || trail.public ? 'mt-10' : ''} right-4 bg-background w-8 h-8 rounded-full"
         >
             <span class="tooltip" data-title={$_("likes")}>
                 <i class="fa fa-heart"></i>

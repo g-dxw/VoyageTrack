@@ -262,8 +262,10 @@ try {
   await visitor.setViewportSize({width:390,height:844});
   expect(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await shot(visitor,'public-article-mobile');await visitor.setViewportSize({width:1440,height:1000});
-  const mapHref=await visitor.getByRole('link',{name:t('publishing-view-map'),exact:true}).first().getAttribute('href');
+  const mapHref=`/map/trail/${encodeURIComponent(publication.author.handle)}/${review.trailId}`;
+  await expect(visitor.getByTestId('readonly-map-frame')).toHaveCount(1);
   await visitor.goto(base+mapHref);
+  await expect(visitor.getByTestId('readonly-map-frame')).toHaveCount(1);
   await expect(visitor.getByRole('heading',{name:publication.name,exact:true})).toBeVisible();
   await shot(visitor,'public-map-desktop');
   await reader.goto(base+article);

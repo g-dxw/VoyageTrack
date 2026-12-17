@@ -11,7 +11,7 @@ export function homepageFeaturedTrail(trail: Trail, entry: HomepageFeaturedEntry
         !author?.preferred_username?.trim() || typeof author.is_local !== "boolean" ||
         (!author.is_local && !author.domain?.trim())) return undefined;
     const handle = `@${encodeURIComponent(author.preferred_username)}${author.is_local ? "" : `@${encodeURIComponent(author.domain ?? "")}`}`;
-    return { trail, href: `/trail/view/${handle}/${entry.id}`, ...(entry.reason ? { reason: entry.reason } : {}) };
+    return { trail, href: `/map/trail/${handle}/${entry.id}`, ...(entry.reason ? { reason: entry.reason } : {}) };
 }
 
 /** Both configuration and current records are read anonymously, for every visitor. */

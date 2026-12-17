@@ -20,6 +20,7 @@
     import TrailResultLink from "./trail_result_link.svelte";
     import MergeDialog from "./trail_merge_dialog.svelte";
     import TrailCard from "./trail_card.svelte";
+    import CoverCredits from "./cover/cover_credits.svelte";
     import TrailDropdown from "./trail_dropdown.svelte";
     import TrailListItem from "./trail_list_item.svelte";
     import TrailTable from "./trail_table.svelte";
@@ -554,6 +555,7 @@
                     {/if}
                 </div>
             {/if}
+            {#if !loading && display === "cards"}<CoverCredits {trails} />{/if}
             {#if !loading}{@render moreResults()}{/if}
         </div>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (A focusable separator implements the WAI-ARIA window splitter pattern.) -->
