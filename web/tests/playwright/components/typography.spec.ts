@@ -35,8 +35,8 @@ test("uses a compact desktop type scale without shrinking controls or rem geomet
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await page.goto("/login");
-    expect(await fontSize(page.getByRole("heading", { level: 1, name: "登录", exact: true }))).toBe(22);
-    expect(await fontSize(page.locator(".text-xs").first())).toBe(12);
+    expect(await fontSize(page.getByRole("heading", { level: 1, name: "欢迎回来", exact: true }))).toBe(32);
+    expect(await fontSize(page.locator("footer"))).toBe(12);
     expect(await fontSize(page.locator('input[type="password"]').first())).toBe(15);
 });
 
@@ -56,8 +56,9 @@ test("preserves readable mobile text and inputs with a smaller hero", async ({ p
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await page.goto("/login");
+    expect(await fontSize(page.getByRole("heading", { level: 1, name: "欢迎回来", exact: true }))).toBe(28);
     expect(await fontSize(page.locator('input[type="password"]').first())).toBeGreaterThanOrEqual(16);
-    expect(await fontSize(page.locator(".text-xs").first())).toBe(12);
+    expect(await fontSize(page.locator("footer"))).toBe(12);
 });
 
 test("continues to honor browser font enlargement and dark-mode contrast tokens", async ({ page }) => {

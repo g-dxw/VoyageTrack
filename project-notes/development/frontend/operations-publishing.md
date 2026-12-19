@@ -161,11 +161,20 @@ type Permissions = { canOperate: boolean; canReview: boolean };
   the approved list for readers. An empty list overrides GPX and legacy points.
 - Plaza cards use the title, summary and cover copied to the trail at approval.
   Do not load a full article for every card.
-- `components/trail/cover/route_cover.svelte` renders the default 3:4 cover in
-  MapLibre, HTML and SVG, without an image renderer or background job. Only
-  public routes with no author-selected artwork use it. Author-selected artwork
-  stays in the article. The interactive viewer shares the palette, line and profile,
-  not the 3:4 layout or the lightweight card map instance.
+- `components/trail/cover/card.ts` selects artwork for the plaza, featured trails,
+  profile history, personal uploads and operator drafts (including media mode).
+  `card_cover.svelte` shares one 3:4 presentation. Keep the title inside the cover,
+  management actions and status outside it, and the original upload independent
+  from edits to its working copy. A selected image takes precedence over a map;
+  missing or failed media must not expose a different version of the trail.
+- `route_cover.svelte` renders the route, profile and measurements. Only full-size
+  public cards use third-party tiles and reverse geocoding. Small list thumbnails
+  prefer the stored outline. Private history uses the authorized search polyline;
+  visible uploads and drafts request `GET /api/v1/operations/{personal-tracks|drafts}/{id}/cover`.
+  The proxy samples the corresponding protected `/track` using the caller's own
+  identity, returning at most 480 points and metrics with private/no-store headers.
+  Never substitute the public `/trail/{id}/cover` endpoint for a private file.
+  The interactive viewer shares the palette, line and profile, not the 3:4 layout.
 - `/map/trail/[handle]/[id]` is the canonical viewer for the plaza, homepage and
   sharing. `/trail/view/[handle]/[id]` remains a compatible entry using the same
   loader and component. Do not link the two views to each other. Keep `/print`
@@ -178,7 +187,7 @@ type Permissions = { canOperate: boolean; canReview: boolean };
   Show the editor's numbered stops by default, clustering dense points on zoom.
   Text-only and map-hidden stops remain in the list without a numbered marker.
   Browser bookmarks and share URLs are public-route-only and omit query tokens.
-- List cards show the stored polyline first. Visible cards mount a noninteractive
+- Public list cards show the stored polyline first. Visible cards mount a noninteractive
   map, fetch `GET /api/v1/trail/{id}/cover` (public default covers only, at most
   480 samples, no raw XML, timestamps or notes) and release the map offscreen.
   If tiles fail, keep the vector outline and measurements; allow retry on detail.

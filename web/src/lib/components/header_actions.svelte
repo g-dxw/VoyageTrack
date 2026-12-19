@@ -19,11 +19,11 @@
     let { account, surface }: {
         account: AccountNavigation;
         surface: "public" | "workspace" | "drawer";
-    } = $props();
-    const user = $derived(account.user);
+    } | { surface: "login"; account?: never } = $props();
+    const user = $derived(account?.user);
     const items = $derived([
         { text: $_("personal-settings"), href: "/settings/profile", icon: Settings },
-        ...(account.hasWorkspace ? [{ text: $_("workspace-enter"), href: "/admin", icon: LayoutDashboard }] : []),
+        ...(account?.hasWorkspace ? [{ text: $_("workspace-enter"), href: "/admin", icon: LayoutDashboard }] : []),
     ]);
 
     async function signOut() {
@@ -74,7 +74,7 @@
                     {/snippet}
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end" sideOffset={14} class="w-48 max-w-[calc(100vw-2rem)]">
-                    {#if account.profileHome}
+                    {#if account?.profileHome}
                         <DropdownMenu.Item class="min-h-11 cursor-pointer gap-2 px-2 md:min-h-10">
                             {#snippet child({ props })}
                                 <a {...props} href={account.profileHome}>
@@ -100,7 +100,7 @@
                     </DropdownMenu.Item>
                 </DropdownMenu.Content>
             </DropdownMenu.Root>
-        {:else}
+        {:else if surface !== "login"}
             <Button class="hidden h-10 px-4 md:inline-flex" href="/login">{$_("login")}</Button>
         {/if}
     </div>

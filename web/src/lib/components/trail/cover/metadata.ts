@@ -1,4 +1,4 @@
-import type { Trail } from "#lib/models/trail.ts";
+import type { CoverTrail } from "./track";
 import { searchLocationReverseStructured } from "#lib/stores/search_store.ts";
 
 // Uploads and reverse lookups use "city, state[, country]". Keep authored place names intact.
@@ -14,13 +14,13 @@ export function regionLabel(location: string) {
     return parts.join(", ");
 }
 
-export function trailLocation(trail: Trail) {
+export function trailLocation(trail: CoverTrail) {
     const { region_province: province, region_city: city, region_district: district } = trail;
     const locality = city === province ? district : city;
     return trail.location?.trim() || [province, locality].filter(Boolean).join("");
 }
 
-export function coverByline(trail: Trail, inferredRegion = "") {
+export function coverByline(trail: CoverTrail, inferredRegion = "") {
     const author = trail.expand?.author;
     return [regionLabel(trailLocation(trail) || inferredRegion), trail.date?.slice(0, 10),
         author?.preferred_username?.trim() || author?.username?.trim()].filter(Boolean).join(" · ");

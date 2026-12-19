@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ permissions: vi.fn(), convert: vi.fn() }));
 vi.mock("$app/env/private", () => ({ ORIGIN: "https://site.example" }));
 vi.mock("#lib/server/operations.ts", () => ({ operationsHeaders: { "cache-control": "private, no-store", vary: "Cookie, Authorization" }, operationsPermissions: mocks.permissions }));
-vi.mock("#lib/util/gpx_util.ts", () => ({ fromFile: mocks.convert, FileTooLargeError: class extends Error {} }));
+vi.mock("#lib/util/gpx_util.ts", () => ({ fromFile: mocks.convert, assertGpxWithinServerLimits: vi.fn(), FileTooLargeError: class extends Error {} }));
 import { FileTooLargeError } from "#lib/util/gpx_util.ts";
 import { GET, POST, PUT, PATCH } from "./+server";
 type ProxyEvent = Parameters<typeof POST>[0];
@@ -21,6 +21,47 @@ function event(path = "drafts", options: { method?: string; authenticated?: bool
     return { params: { path }, url, request: new Request(url, { method: options.method ?? "POST", headers, body: options.body }), locals: { pb, user: options.authenticated === false ? null : user }, fetch: f } as unknown as ProxyEvent;
 }
 beforeEach(() => { mocks.permissions.mockReset().mockResolvedValue({ canOperate: true, canReview: false }); mocks.convert.mockReset(); });
+describe("private cover profiles", () => {
+    it.each(["personal-tracks", "drafts"])("samples only the authenticated %s track and drops file headers and metadata", async group => {
+        const path = `${group}/track0000000001`;
+        const e = event(`${path}/cover`, { method: "GET" });
+        const xml = `<gpx><wpt lat="2" lon="3"><name>Secret</name></wpt><trk><trkseg>
+            <trkpt lat="1" lon="1"><ele>10</ele></trkpt><trkpt lat="1" lon="2"><ele>80</ele></trkpt>
+        </trkseg></trk></gpx>`;
+        vi.mocked(e.fetch).mockResolvedValue(new Response(xml, { headers: { "content-disposition": "attachment; filename=secret.gpx" } }));
+        const response = await GET(e);
+        const [url, init] = vi.mocked(e.fetch).mock.calls[0];
+        expect(String(url)).toBe(`https://database.example/operations/${path}/track`);
+        expect(new Headers(init?.headers).get("authorization")).toBe(token);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+        expect(response.headers.get("vary")).toBe("Cookie, Authorization");
+        expect(response.headers.has("content-disposition")).toBe(false);
+        const profile = await response.json();
+        expect(profile.lines[0]).toHaveLength(2);
+        expect(JSON.stringify(profile)).not.toContain("Secret");
+    });
+
+    it("does not broaden access, accept writes or pass through bad GPX", async () => {
+        const path = "drafts/draft0000000001/cover";
+        for (const [e, status] of [
+            [event(path, { method: "GET", authenticated: false }), 401],
+            [event(path), 404], [event("personal-tracks/bad/cover", { method: "GET" }), 404],
+        ] as const) {
+            expect((await GET(e)).status).toBe(status);
+            expect(e.fetch).not.toHaveBeenCalled();
+        }
+        for (const [source, expected] of [
+            [new Response("denied", { status: 403 }), 403], [new Response("<gpx/>"), 422],
+            [new Response("", { headers: { "content-length": "20971521" } }), 413],
+        ] as const) {
+            const e = event(path, { method: "GET" });
+            vi.mocked(e.fetch).mockResolvedValue(source);
+            expect((await GET(e)).status).toBe(expected);
+        }
+    });
+});
+
 describe("private track uploads", () => {
     function upload() {
         const form = new FormData();

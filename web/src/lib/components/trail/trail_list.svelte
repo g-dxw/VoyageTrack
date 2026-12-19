@@ -459,7 +459,8 @@
 
     <div class="filter-sidebar" bind:this={filterPanelTarget} hidden={searchPosition === "top" || !searchBar}></div>
     <div class="result-content" aria-busy={busy}>
-    <div id="trails" class="flex items-start flex-wrap gap-8 py-8 max-w-full" class:compact-results={compactControls} class:inline-results={inlineControls} class:card-results={managed && display === "cards"} class:list-results={managed && display === "list"}>
+    <div id="trails" class="max-w-full py-8 {!managed && display === 'cards' && fullWidthCards ? 'trail-cover-grid' : 'flex flex-wrap items-start gap-8'}"
+        class:compact-results={compactControls} class:inline-results={inlineControls} class:card-results={managed && display === "cards"} class:list-results={managed && display === "list"}>
         {#if loading}
             {#if display === "table"}
                 <TrailTable
@@ -484,7 +485,7 @@
                 {#if compactControls}
                     <div class="flex flex-col basis-full items-center"><EmptyStateSearch width={356} /></div>
                 {:else}
-                    <Empty.Root class="min-h-48">
+                    <Empty.Root class="col-span-full min-h-48">
                         <Empty.Header>
                             <Empty.Media variant="icon"><Route /></Empty.Media>
                             <Empty.Description>{$_("empty-trails-illustration")}</Empty.Description>

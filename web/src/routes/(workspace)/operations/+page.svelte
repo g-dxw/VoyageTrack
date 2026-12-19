@@ -10,7 +10,8 @@
     import { Label } from "#lib/components/ui/label/index.ts";
     import * as NativeSelect from "#lib/components/ui/native-select/index.ts";
     import * as Card from "#lib/components/ui/card/index.ts";
-    import * as Table from "#lib/components/ui/table/index.ts";
+    import CardCover from "#lib/components/trail/cover/card_cover.svelte";
+    import { draftCover } from "#lib/components/trail/cover/card.ts";
     import * as Empty from "#lib/components/ui/empty/index.ts";
     import Pagination from "#lib/components/base/pagination.svelte";
     import StatusBadge from "#lib/components/operations/status_badge.svelte";
@@ -24,7 +25,6 @@
     const status = $derived(page.url.searchParams.get("status") ?? "");
     const title = $derived(mediaMode ? $_("operations-media-library") : $_("workspace-trails"));
     const statuses = ["draft", "pending", "returned", "published"] as const;
-    let failedImages = $state<Record<string, boolean>>({});
     function paginate(next: number) {
         const url = new URL(page.url.href);
         url.searchParams.set("page", String(next));
@@ -73,114 +73,61 @@
                 {$_("operations-result-count", { values: { count: drafts.totalItems } })}
             </span>
         </form>
-        {#if drafts.items.length}
-            <Table.Root aria-label={title} class="table-fixed">
-                <Table.Header class="border-y border-border bg-muted text-sm max-lg:sr-only">
-                    <Table.Row>
-                        <Table.Head class="pl-5">{$_("operations-trail-name")}</Table.Head>
-                        <Table.Head class="w-44">{$_("operations-status-filter")}</Table.Head>
-                        <Table.Head class="w-28 max-xl:hidden">{$_("operations-media")}</Table.Head>
-                        <Table.Head class="w-32">{$_("workspace-update")}</Table.Head>
-                        <Table.Head class="w-56 pr-5 text-right">{$_("workspace-action")}</Table.Head>
-                    </Table.Row>
-                </Table.Header>
-                <Table.Body class="max-lg:block">
-                    {#each drafts.items as draft (draft.id)}
-                        {@const cover = draft.assets.find((asset) => asset.id === draft.document.coverAssetId)}
-                        {@const editor = `/operations/${draft.id}`}
-                        <Table.Row
-                            class="border-border max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-2 max-lg:border-t max-lg:border-b-0 max-lg:p-4"
-                        >
-                            <Table.Cell class="min-w-0 whitespace-normal max-lg:p-0 lg:py-4 lg:pl-5">
-                                <article class="flex min-w-0 items-center gap-3">
-                                    <div
-                                        class="grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground max-sm:hidden xl:w-20"
-                                    >
-                                        {#if cover && !failedImages[cover.id]}
-                                            <img
-                                                src={cover.url}
-                                                alt=""
-                                                class="size-full object-cover"
-                                                loading="lazy"
-                                                onerror={() => (failedImages[cover.id] = true)}
-                                            />
-                                        {:else}<Mountain class="size-5" />{/if}
-                                    </div>
-                                    <div class="min-w-0 space-y-1">
-                                        <h2 class="truncate font-semibold">
-                                            <a
-                                                class="hover:text-accent-foreground"
-                                                title={draft.name}
-                                                href={mediaMode ? `${editor}/media` : editor}
-                                            >
-                                                {draft.name || $_("operations-untitled-trail")}
-                                            </a>
-                                        </h2>
-                                        {#if draft.document.summary}<p
-                                                class="truncate text-xs text-muted-foreground"
-                                                title={draft.document.summary}
-                                            >
-                                                {draft.document.summary}
-                                            </p>{/if}
-                                        <p class="truncate text-xs text-muted-foreground">
-                                            {draft.track
-                                                ? `${(draft.track.distance / 1000).toFixed(2)} km · ↑ ${Math.round(draft.track.elevation_gain)} m`
-                                                : $_("operations-no-track")}
-                                        </p>
-                                        {#if draft.status === "returned" && draft.reason}<p
-                                                class="line-clamp-2 text-xs wrap-anywhere text-destructive"
-                                            >
-                                                {$_("operations-review-reason")}: {draft.reason}
-                                            </p>{/if}
-                                    </div>
-                                </article>
-                            </Table.Cell>
-                            <Table.Cell class="max-lg:p-0"><StatusBadge status={draft.status} /></Table.Cell>
-                            <Table.Cell class="text-muted-foreground max-xl:hidden">
-                                {$_("workspace-count-media", { values: { count: draft.assets.length } })}
-                            </Table.Cell>
-                            <Table.Cell class="text-xs text-muted-foreground tabular-nums max-lg:p-0">
-                                <time datetime={draft.updated}>{draft.updated.slice(0, 10)}</time>
-                            </Table.Cell>
-                            <Table.Cell class="max-lg:col-span-2 max-lg:p-0 lg:pr-4">
-                                <div class="flex flex-wrap items-center gap-1 lg:justify-end">
-                                    <Button size="sm" variant={mediaMode ? "ghost" : "secondary"} href={editor}>
-                                        {draft.status === "pending" ? $_("operations-view-content") : $_("operations-edit")}
-                                    </Button>
-                                    <Button size="sm" variant={mediaMode ? "secondary" : "ghost"} href={`${editor}/media`}>
-                                        {$_("operations-media")}
-                                    </Button>
-                                    <Button size="sm" variant="ghost" href={`${editor}/preview`}>
-                                        {$_("operations-preview")}
-                                    </Button>
-                                </div>
-                            </Table.Cell>
-                        </Table.Row>
-                    {/each}
-                </Table.Body>
-            </Table.Root>
-        {:else}
-            <Empty.Root class="min-h-64 rounded-none border-t border-solid border-border">
-                <Empty.Header>
-                    <Empty.Media variant="icon" class="size-12 bg-accent text-accent-foreground">
-                        <Mountain class="size-6" />
-                    </Empty.Media>
-                    <Empty.Description>
-                        {query || status ? $_("operations-no-matching-trails") : $_("operations-no-trails")}
-                    </Empty.Description>
-                </Empty.Header>
-                {#if query || status}<Button variant="outline" href={reset}>{$_("operations-clear-filters")}</Button>{/if}
-            </Empty.Root>
-        {/if}
-        {#if drafts.totalPages > 1}
-            <div class="border-t border-border px-4 py-3">
-                <Pagination
-                    page={drafts.page}
-                    totalPages={drafts.totalPages}
-                    perPage={drafts.perPage}
-                    onpagination={paginate}
-                />
-            </div>
-        {/if}
     </Card.Root>
+    {#if drafts.items.length}
+        <div class="trail-cover-grid">
+            {#each drafts.items as draft (draft.id)}
+                {@const cover = draftCover(draft, $_("operations-untitled-trail"))}
+                {@const editor = `/operations/${draft.id}`}
+                {@const edit = $_(draft.status === "pending" ? "operations-view-content" : "operations-edit")}
+                {@const action = mediaMode ? $_("operations-media") : edit}
+                <article class="min-w-0">
+                    <Card.Root class="h-full gap-0 py-0">
+                        <a class="block shrink-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                            href={mediaMode ? `${editor}/media` : editor} title={cover.trail.name}
+                            aria-label="{cover.trail.name} · {action}" data-sveltekit-preload-data="tap">
+                            <CardCover {cover} {action} />
+                        </a>
+                        <Card.Content class="flex flex-1 flex-col gap-2 p-3">
+                            <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <StatusBadge status={draft.status} />
+                                <span>{$_("workspace-count-media", { values: { count: draft.assets.length } })}</span>
+                                <time class="ml-auto tabular-nums" datetime={draft.updated} title={$_("workspace-update")}>{draft.updated.slice(0, 10)}</time>
+                            </div>
+                            {#if !draft.track}
+                                <p class="text-sm text-muted-foreground">{$_("operations-no-track")}</p>
+                            {:else if cover.kind === "photo"}
+                                <p class="text-sm text-muted-foreground tabular-nums">
+                                    {(draft.track.distance / 1000).toFixed(2)} km · ↑ {Math.round(draft.track.elevation_gain)} m
+                                </p>
+                            {:else if draft.document.summary}
+                                <p class="line-clamp-2 text-sm wrap-anywhere text-muted-foreground" title={draft.document.summary}>{draft.document.summary}</p>
+                            {/if}
+                            {#if draft.status === "returned" && draft.reason}
+                                <p class="line-clamp-2 text-sm wrap-anywhere text-destructive">{$_("operations-review-reason")}: {draft.reason}</p>
+                            {/if}
+                            <div class="mt-auto flex flex-wrap items-center gap-2">
+                                <Button variant={mediaMode ? "outline" : "default"} href={editor}>{edit}</Button>
+                                <Button variant={mediaMode ? "default" : "outline"} href={`${editor}/media`}>{$_("operations-media")}</Button>
+                                <Button variant="ghost" class="ml-auto" href={`${editor}/preview`}>{$_("operations-preview")}</Button>
+                            </div>
+                        </Card.Content>
+                    </Card.Root>
+                </article>
+            {/each}
+        </div>
+        <Pagination page={drafts.page} totalPages={drafts.totalPages} perPage={drafts.perPage} onpagination={paginate} />
+    {:else}
+        <Empty.Root class="min-h-64 border border-solid border-border bg-card">
+            <Empty.Header>
+                <Empty.Media variant="icon" class="size-12 bg-accent text-accent-foreground">
+                    <Mountain class="size-6" />
+                </Empty.Media>
+                <Empty.Description>
+                    {query || status ? $_("operations-no-matching-trails") : $_("operations-no-trails")}
+                </Empty.Description>
+            </Empty.Header>
+            {#if query || status}<Button variant="outline" href={reset}>{$_("operations-clear-filters")}</Button>{/if}
+        </Empty.Root>
+    {/if}
 </div>

@@ -7,18 +7,20 @@
     import Upload from "@lucide/svelte/icons/upload";
     import Trash from "@lucide/svelte/icons/trash-2";
     import Download from "@lucide/svelte/icons/download";
-    import Map from "@lucide/svelte/icons/map";
     import Pencil from "@lucide/svelte/icons/pencil-line";
     import * as Card from "#lib/components/ui/card/index.ts";
     import * as Dialog from "#lib/components/ui/dialog/index.ts";
     import { Alert } from "#lib/components/ui/alert/index.ts";
+    import { Badge } from "#lib/components/ui/badge/index.ts";
     import { Button } from "#lib/components/ui/button/index.ts";
     import Pagination from "#lib/components/base/pagination.svelte";
     import StatusBadge from "#lib/components/operations/status_badge.svelte";
     import PublicationAction from "./publication_action.svelte";
     import TrackImportForm from "#lib/components/trail/track_import_form.svelte";
     import type { PersonalTrack, PersonalTrackList } from "#lib/models/operations.ts";
-    import { formatDistance, formatElevation, formatTimeHHMM } from "#lib/util/format_util.ts";
+    import CardCover from "#lib/components/trail/cover/card_cover.svelte";
+    import { uploadCover } from "#lib/components/trail/cover/card.ts";
+    import { formatTimeHHMM } from "#lib/util/format_util.ts";
     import { listPersonalTracks, savePersonalTrack, deletePersonalTrack, startPersonalDraft, personalTrackURL, draftTrackURL, readDraft, operationsErrorKey } from "#lib/util/operations_api.ts";
     import { show_toast } from "#lib/stores/toast_store.svelte.ts";
 
@@ -138,63 +140,65 @@
 {/if}
 
 {#if uploads}
-    <Card.Root data-testid="personal-tracks" aria-busy={loading}>
-        <Card.Content class="space-y-4 sm:px-6">
-            {#if loadError}
-                <Alert variant="destructive">
-                    {$_(loadError)}
-                    <Button variant="link" onclick={() => load(list?.page ?? 1)}>{$_("operations-retry")}</Button>
-                </Alert>
-            {:else if loading}
-                <p role="status" class="py-6 text-center text-muted-foreground">{$_("personal-track-loading")}</p>
-            {:else if list && list.items.length}
-                <ul class="divide-y divide-border">
-                    {#each list.items as item (item.id)}
-                        {@const publication = item.publication}
-                        <li class="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-1 last:pb-1">
-                            <div class="min-w-0 flex-auto basis-60 space-y-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h2 class="text-base font-semibold wrap-anywhere">{item.name}</h2>
-                                    {#if publication}<StatusBadge status={publication.status} />{/if}
-                                </div>
-                                <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground tabular-nums">
-                                    {#if item.track.date}<span>{item.track.date}</span>{/if}
-                                    <span>{formatDistance(item.track.distance)}</span>
-                                    <span>{$_("operations-ascent")} {formatElevation(item.track.elevation_gain)}</span>
-                                    {#if item.track.duration > 0}<span>{formatTimeHHMM(item.track.duration)}</span>{/if}
-                                </p>
-                                {#if publication?.reason}
-                                    <p class="line-clamp-2 wrap-anywhere text-sm text-destructive">{$_("operations-review-reason")}：{publication.reason}</p>
-                                {/if}
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                {#if publication}
-                                    {#if publication.trailId}
-                                        <Button href={`/trail/view/${page.params.handle}/${publication.trailId}`}>{$_("personal-track-view-public")}</Button>
+    <section class="space-y-5" data-testid="personal-tracks" aria-busy={loading}>
+        {#if loadError}
+            <Alert variant="destructive">
+                {$_(loadError)}
+                <Button variant="link" onclick={() => load(list?.page ?? 1)}>{$_("operations-retry")}</Button>
+            </Alert>
+        {:else if loading}
+            <p role="status" class="py-6 text-center text-muted-foreground">{$_("personal-track-loading")}</p>
+        {:else if list && list.items.length}
+            <ul class="trail-cover-grid">
+                {#each list.items as item (item.id)}
+                    {@const publication = item.publication}
+                    <li class="min-w-0">
+                        <Card.Root class="h-full gap-0 py-0">
+                            <CardCover cover={uploadCover(item)} action={$_("operations-preview")} onpreview={() => preview = item} />
+                            <Card.Content class="flex flex-1 flex-col gap-2 p-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    {#if publication}
+                                        <StatusBadge status={publication.status} />
+                                    {:else}
+                                        <Badge variant="secondary" class="h-6 gap-1.5 bg-muted text-muted-foreground"><Lock />{$_("only-me")}</Badge>
                                     {/if}
-                                    <PublicationAction {publication} />
-                                {:else}
-                                    <Button disabled={!!starting} onclick={() => apply(item.id)}>
-                                        <Pencil/>{$_(starting === item.id ? "personal-track-preparing" : "composer-edit")}
-                                    </Button>
+                                    {#if publication?.trailId}
+                                        <Button variant="link" size="sm" href={`/trail/view/${page.params.handle}/${publication.trailId}`}>{$_("personal-track-view-public")}</Button>
+                                    {:else if item.track.duration > 0}
+                                        <span class="text-xs text-muted-foreground tabular-nums">{$_("publishing-recorded-duration")} {formatTimeHHMM(item.track.duration)}</span>
+                                    {/if}
+                                </div>
+                                {#if publication?.reason}
+                                    <p class="line-clamp-2 text-sm wrap-anywhere text-destructive">{$_("operations-review-reason")}：{publication.reason}</p>
                                 {/if}
-                                <Button variant="outline" onclick={() => preview = item}><Map />{$_("operations-preview")}</Button>
-                                <Button variant="outline" href={personalTrackURL(item.id)} download={item.track.filename} title={$_("composer-original")}><Download />GPX</Button>
-                                <Button variant="ghost" size="icon" aria-label={$_("delete")} disabled={publication?.status === "pending"} onclick={() => { deleteError = ""; removing = item; }}><Trash /></Button>
-                            </div>
-                        </li>
-                    {/each}
-                </ul>
-                <Pagination page={list.page} totalPages={list.totalPages} perPage={list.perPage} label={$_("dashboard-pagination")} onpagination={load} />
-            {:else}
-                <div class="mx-auto max-w-md space-y-2 py-10 text-center">
+                                <div class="mt-auto flex flex-wrap items-center gap-2">
+                                    {#if publication}
+                                        <PublicationAction {publication} />
+                                    {:else}
+                                        <Button disabled={!!starting} onclick={() => apply(item.id)}>
+                                            <Pencil/>{$_(starting === item.id ? "personal-track-preparing" : "composer-edit")}
+                                        </Button>
+                                    {/if}
+                                    <Button variant="outline" onclick={() => preview = item}>{$_("operations-preview")}</Button>
+                                    <Button variant="ghost" href={personalTrackURL(item.id)} download={item.track.filename} title={$_("composer-original")}><Download />GPX</Button>
+                                    <Button class="ml-auto" variant="ghost" size="icon" aria-label={$_("delete")} disabled={publication?.status === "pending"} onclick={() => { deleteError = ""; removing = item; }}><Trash /></Button>
+                                </div>
+                            </Card.Content>
+                        </Card.Root>
+                    </li>
+                {/each}
+            </ul>
+            <Pagination page={list.page} totalPages={list.totalPages} perPage={list.perPage} label={$_("dashboard-pagination")} onpagination={load} />
+        {:else}
+            <Card.Root>
+                <Card.Content class="mx-auto max-w-md space-y-2 py-10 text-center">
                     <Lock class="mx-auto mb-3 size-6 text-muted-foreground" />
                     <h2 class="text-lg font-semibold">{$_("personal-track-empty")}</h2>
                     <p class="text-muted-foreground">{$_("personal-track-empty-hint")}</p>
-                </div>
-            {/if}
-        </Card.Content>
-    </Card.Root>
+                </Card.Content>
+            </Card.Root>
+        {/if}
+    </section>
 {:else}
     {@render children()}
 {/if}
