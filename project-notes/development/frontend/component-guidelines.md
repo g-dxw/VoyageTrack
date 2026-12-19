@@ -34,6 +34,11 @@ permission-filtered. Public routes provide their own `main` inside the `public`
 inline-size container; use its width for content grids and map panels, since
 the sidebar can open and close without changing viewport width.
 
+`/login` is a standalone page under the same provider. Keep the announcement,
+language and theme controls, but omit the sidebar and account menu. The photo
+is desktop-only; the form uses 52px controls and must scroll for long provider
+lists. Registration and `/login/redirect` keep the normal public shell.
+
 Keep page data loading in route `load` functions and pass the resulting data into components. Components may use stores or browser APIs when they own the interaction, but keep PocketBase and server-only imports behind the client boundary in `web/src/lib/pocketbase.ts`.
 
 Use Tailwind utility classes for local layout and shared rules/tokens in `web/src/css/theme.css`, `components.css`, and `app.css`. Preserve responsive and dark-mode classes. Labels, keyboard access, focus states, and semantic buttons/links are required for interactive controls.

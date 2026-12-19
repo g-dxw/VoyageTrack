@@ -46,7 +46,7 @@ async function openWithFeatured(page: Page) {
     // Browser routing cannot intercept the initial server-side universal load.
     // Follow the real home link after another page has hydrated instead.
     await page.goto("/login");
-    await expect(page.locator('input[type="password"]')).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await page.getByRole("link", { name: "VoyageTrack", exact: true }).first().click();
     await expect(page).toHaveURL(new URL("/", baseURL).href);
     await expect.poll(() => featuredRequests).toBeGreaterThan(0);
@@ -136,7 +136,7 @@ test.describe("featured service failure", () => {
             return route.fulfill({ status: 503, json: { message: "Unavailable" } });
         });
         await page.goto("/login");
-        await expect(page.locator('input[type="password"]')).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
         await page.getByRole("link", { name: "VoyageTrack", exact: true }).first().click();
         await expect.poll(() => featuredRequests).toBeGreaterThan(0);
         await expect(page.locator("#about")).toContainText("Our custom outdoor introduction.");

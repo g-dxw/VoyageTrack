@@ -32,11 +32,11 @@ test("switches immediately, keeps the browser preference across refresh and navi
     expect(await renderedEnglish.text()).toContain("<title>Home | VoyageTrack</title>");
     await page.goto("/login");
     await expect(page).toHaveTitle("Login | VoyageTrack");
-    // The password type is applied by TextField's client action, unlike the
-    // initial SSR title. Wait for hydration before changing another control.
-    await expect(page.locator('input[type="password"]')).toBeVisible();
+    // The password field is server-rendered; wait for Felte's client action.
+    await expect(page.locator(".login-panel")).toHaveJSProperty("noValidate", true);
     await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("zh");
     await expect(page).toHaveTitle("登录 | VoyageTrack");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("欢迎回来");
     await page.reload();
     await expect(page).toHaveTitle("登录 | VoyageTrack");
     const cookie = (await context.cookies()).find(cookie => cookie.name === "wanderer_locale");

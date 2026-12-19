@@ -46,8 +46,17 @@ for (const mobile of [false, true]) {
             const form = await page.locator(".login-panel").boundingBox();
             expect(form!.y + form!.height).toBeLessThan(mobile ? 760 : 720);
             const username = await page.locator('input[name="username"]').boundingBox();
-            expect(username?.height).toBeGreaterThanOrEqual(mobile ? 44 : 36);
-            expect(username?.height).toBeLessThanOrEqual(mobile ? 46 : 38);
+            if (route === "/login") {
+                await expect(page.locator(".login-scene")).toBeVisible({ visible: !mobile });
+                await expect(page.locator("#nav-bar-links, [data-app-header], .platform-footer")).toHaveCount(0);
+                expect(username?.height).toBe(52);
+                expect((await page.locator('input[name="password"]').boundingBox())?.height).toBe(52);
+                expect((await page.getByRole("button", { name: "登录", exact: true }).boundingBox())?.height).toBe(52);
+                expect(form?.width).toBe(mobile ? 375 - 48 : 420);
+            } else {
+                expect(username?.height).toBeGreaterThanOrEqual(mobile ? 44 : 36);
+                expect(username?.height).toBeLessThanOrEqual(mobile ? 46 : 38);
+            }
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         }
         for (const route of ["/trails", "/lists", "/map"]) {

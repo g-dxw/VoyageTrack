@@ -76,9 +76,11 @@ export async function fixtureCleanup(admin: APIRequestContext, users: Operations
 }
 
 export async function fixtureLogin(page: Page, user: OperationsFixtureUser, language: "zh" | "en" = "zh") {
+    // Stop the previous account's requests before they can refresh its cookie.
+    await page.goto("about:blank");
     await page.context().clearCookies({ name: "pb_auth" });
     await page.goto("/login");
-    await expect(page.locator('input[type="password"]')).toBeVisible();
+    await expect(page.locator(".login-panel")).toHaveJSProperty("noValidate", true);
     await page.locator('input[name="username"]').fill(user.username);
     await page.locator('input[name="password"]').fill(user.password);
     const response = page.waitForResponse("**/api/v1/auth/login");

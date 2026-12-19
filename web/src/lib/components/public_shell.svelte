@@ -24,6 +24,7 @@
     } = $props();
     const sidebar = Sidebar.useSidebar();
     const path = $derived(page.url.pathname);
+    const trailViewer = $derived(page.route.id === "/map/trail/[handle]/[id]" || page.route.id === "/trail/view/[handle]/[id]");
     const groups = $derived(publicNavigation(path));
     const section = $derived.by(() => {
         if (page.error) return String(page.status);
@@ -38,9 +39,9 @@
     });
 </script>
 
-{#if !page.error && (page.route.id === "/map/trail/[handle]/[id]" || page.route.id === "/trail/view/[handle]/[id]")}
-    <!-- The trail viewer supplies its own single toolbar and scrollable information pane. -->
-    <div class="flex h-dvh min-w-0 flex-1 flex-col">
+{#if !page.error && (trailViewer || page.route.id === "/login")}
+    <!-- Both supply their own navigation. Only the map viewer needs a fixed viewport. -->
+    <div class="flex min-w-0 flex-1 flex-col" class:h-dvh={trailViewer}>
         <AnnouncementBanner {instance} {dismissed} />
         {@render children()}
     </div>
