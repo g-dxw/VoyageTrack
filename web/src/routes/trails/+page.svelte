@@ -180,7 +180,7 @@
         {#if filtered}<Button class="ml-auto" href="/trails" variant="link">{$_("publishing-clear-filters")}</Button>{/if}
     </div>
     {#if data.trails.items.length}
-        <div class="grid gap-5 @2xl/public:grid-cols-2 @5xl/public:grid-cols-3">
+        <div class="trail-cover-grid">
             {#each data.trails.items as trail (trail.id)}<TrailCard {trail} />{/each}
         </div>
         <CoverCredits trails={data.trails.items} />

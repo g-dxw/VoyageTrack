@@ -1,6 +1,5 @@
 <script lang="ts">
     import { page } from "$app/state";
-    import * as Card from "#lib/components/ui/card/index.ts";
     import TrailList from "#lib/components/trail/trail_list.svelte";
     import PersonalTracks from "#lib/components/profile/personal_tracks.svelte";
     import PublicationAction from "#lib/components/profile/publication_action.svelte";
@@ -73,20 +72,16 @@
 {/snippet}
 
 {#snippet historyList()}
-    <Card.Root class="min-w-0 overflow-visible">
-        <Card.Content class="min-w-0 px-0">
-            <TrailList
-                bind:pagination
-                {loading}
-                itemActions={data.isOwnProfile ? historyActions : undefined}
-                fullWidthCards={true}
-                bind:trails={trails.items}
-                bind:filter
-                onupdate={handleFilterUpdate}
-                onpagination={paginate}
-            />
-        </Card.Content>
-    </Card.Root>
+    <TrailList
+        bind:pagination
+        {loading}
+        itemActions={data.isOwnProfile ? historyActions : undefined}
+        fullWidthCards={true}
+        bind:trails={trails.items}
+        bind:filter
+        onupdate={handleFilterUpdate}
+        onpagination={paginate}
+    />
 {/snippet}
 
 {#if data.isOwnProfile}

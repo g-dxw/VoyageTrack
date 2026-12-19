@@ -22,7 +22,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (The container tracks focus and hover for its link and sibling checkbox.) -->
-<div class="trail-result relative max-w-full flex-1" class:basis-full={list}
+<div class="trail-result relative min-w-0 max-w-full flex-1" class:basis-full={list}
     onmouseenter={() => { hovered = true; onhover?.(true); }}
     onmouseleave={() => { hovered = false; onhover?.(false); }}
     onfocusin={() => focused = true}
@@ -39,7 +39,7 @@
         </label>
     {/if}
     {#if itemActions}
-        <div class="actions flex flex-wrap items-center justify-between gap-2 border-x border-b border-input-border bg-background p-3 empty:hidden sm:px-4 {list ? 'rounded-b-xl' : 'rounded-b-2xl'}">
+        <div class="actions flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-x border-b border-input-border bg-card p-3 empty:hidden">
             {@render itemActions(trail)}
         </div>
     {/if}
@@ -50,5 +50,6 @@
     .trail-result:has(> .actions:not(:empty)) a > :global(*) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
     .selection { position: absolute; top: 1rem; left: 1rem; display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; background: rgba(var(--background)); color: rgba(var(--content)); }
     .selection, .selection input { cursor: pointer; }
+    .trail-result:has(:global(.trail-card .route-cover)) .selection { top: 21%; }
     .selection.list { top: auto; left: auto; bottom: 1rem; right: 1rem; }
 </style>

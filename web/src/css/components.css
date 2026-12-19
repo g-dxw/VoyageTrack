@@ -14,6 +14,13 @@
     line-height: 1.6;
 }
 
+/* Size by usable content width, including when the sidebar is toggled. Keep
+   the same card width on a short last page instead of stretching one poster. */
+.trail-cover-grid {
+    @apply grid gap-5;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+
 .btn-primary,
 .btn-secondary,
 .btn-danger {

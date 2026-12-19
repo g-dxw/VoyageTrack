@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { isHttpError } from "@sveltejs/kit";
+import { withParseSlot } from "#lib/server/parse_slot.ts";
 import { GET } from "./+server";
 
 vi.mock("#lib/server/gpx_field_limit.ts", () => ({ gpxFieldLimit: async () => 64 * 1024 }));
@@ -46,5 +48,21 @@ describe("public cover profile", () => {
         await expect(request({}, "山".repeat(24000)).run()).rejects.toMatchObject({ status: 413 });
         await expect(request({}, "<gpx><trk>").run()).rejects.toMatchObject({ status: 422 });
         await expect(request({}, "<gpx/>").run()).rejects.toMatchObject({ status: 422 });
+    });
+
+    it("releases the unread GPX and returns an HTTP 503 when the parser queue is full", async () => {
+        const { promise, resolve } = Promise.withResolvers<void>();
+        const running = withParseSlot(() => promise);
+        const queued = Array.from({ length: 8 }, () => withParseSlot(async () => {}));
+        const { run, fetch } = request();
+        const cancel = vi.fn();
+        fetch.mockResolvedValue(new Response(new ReadableStream({ cancel })));
+        try {
+            await expect(run()).rejects.toSatisfy(cause => isHttpError(cause, 503));
+            expect(cancel).toHaveBeenCalledOnce();
+        } finally {
+            resolve();
+            await Promise.all([running, ...queued]);
+        }
     });
 });

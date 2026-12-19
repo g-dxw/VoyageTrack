@@ -2,21 +2,31 @@
     import { onMount } from "svelte";
     import { _ } from "svelte-i18n";
     import Star from "@lucide/svelte/icons/star";
-    import type { Trail } from "#lib/models/trail.ts";
     import MapSurface from "./map_surface.svelte";
     import ElevationProfile from "./elevation_profile.svelte";
     import { elevationProfile } from "./geometry";
     import { coverByline, lookupCoverRegion, trailLocation } from "./metadata";
-    import { coverMetrics, outline, type CoverTrack } from "./track";
+    import { coverMetrics, outline, type CoverTrack, type CoverTrail } from "./track";
     import "./cover.css";
 
-    let { trail, titleAs = "div" }: { trail: Trail; titleAs?: "div" | "h2" } = $props();
+    let { trail, titleAs = "div", privateProfile, thumbnail = false }: {
+        trail: CoverTrail;
+        titleAs?: "div" | "h2" | "h3";
+        privateProfile?: string;
+        thumbnail?: boolean;
+    } = $props();
     let host: HTMLDivElement;
     let visible = $state(false);
     let card = $state.raw<{ key: string; track: CoverTrack | null }>();
-    const key = $derived(`${trail.id}/${trail.gpx}`);
+    const basemap = $derived(trail.public === true && !thumbnail);
+    const profileURL = $derived.by(() => {
+        if (!trail.public) return privateProfile;
+        if (!trail.id || !trail.gpx || (thumbnail && trail.polyline)) return;
+        return `/api/v1/trail/${encodeURIComponent(trail.id)}/cover`;
+    });
+    const key = $derived(`${profileURL}/${trail.id}/${trail.gpx}`);
     const track = $derived((card?.key === key ? card.track : null) ?? outline(trail));
-    const needsProfile = $derived(!!trail.gpx && !!trail.id && card?.key !== key);
+    const needsProfile = $derived(!!profileURL && card?.key !== key);
     const profile = $derived(track && elevationProfile(track.lines, trail.distance));
     const stats = $derived(coverMetrics(trail, track));
     const values = $derived([
@@ -37,7 +47,7 @@
 
     $effect(() => {
         const { lat, lon } = trail;
-        if (!visible || !trail.public || trailLocation(trail) || region?.key === key || lat == null || lon == null ||
+        if (!visible || !basemap || trailLocation(trail) || region?.key === key || lat == null || lon == null ||
             !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (!lat && !lon)) return;
         // Don't queue lookups for cards being scrolled past, or let an old result replace a new route.
         const current = key;
@@ -50,10 +60,10 @@
     });
 
     $effect(() => {
-        if (!visible || !needsProfile) return;
+        if (!visible || !needsProfile || !profileURL) return;
         const current = key;
         const controller = new AbortController();
-        fetch(`/api/v1/trail/${encodeURIComponent(trail.id!)}/cover`, { signal: controller.signal })
+        fetch(profileURL, { signal: controller.signal })
             .then(r => r.ok ? r.json() : null)
             .catch(() => null)
             .then(data => {
@@ -65,7 +75,7 @@
 </script>
 
 <div class="route-cover" bind:this={host} data-testid="route-cover">
-    <MapSurface {track} {visible} pending={needsProfile} />
+    <MapSurface {track} {visible} pending={needsProfile} {basemap} />
     <div class="shade"></div>
     <div class="cover-heading">
         <div class="heading-text">

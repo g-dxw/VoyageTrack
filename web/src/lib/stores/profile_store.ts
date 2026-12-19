@@ -85,7 +85,7 @@ export async function profile_trails_index(handle: string, filter: TrailFilter, 
         body: JSON.stringify({
             q: filter.q,
             options: {
-                attributesToRetrieve: defaultTrailSearchAttributes,
+                attributesToRetrieve: [...defaultTrailSearchAttributes, "polyline"],
                 sort: [`${filter.sort}:${filter.sortOrder == "+" ? "asc" : "desc"}`],
                 hitsPerPage: perPage,
                 page: page

@@ -1,25 +1,15 @@
 <script lang="ts">
-    import RouteCover from "#lib/components/trail/cover/route_cover.svelte";
-    import { useMapCover } from "#lib/components/trail/cover/track.ts";
+    import CardCover from "./cover/card_cover.svelte";
+    import { trailCover } from "./cover/card.ts";
     import emptyStateTrailDark from "#lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
     import emptyStateTrailLight from "#lib/assets/svgs/empty_states/empty_state_trail_light.svg";
     import type { FeaturedTrail } from "#lib/models/featured_trail.ts";
-    import { getFileURL, isVideoURL } from "#lib/util/file_util.ts";
     import { formatDistance, formatElevation } from "#lib/util/format_util.ts";
     import { _, locale } from "svelte-i18n";
 
     let { featured }: { featured: FeaturedTrail } = $props();
-    const uid = $props.id();
-    const titleId = `featured-title-${uid}`;
-    let failedThumbnail = $state<string | null>(null);
     const trail = $derived(featured.trail);
-    const photo = $derived.by(() => {
-        const photos = trail.photos ?? [];
-        const preferred = photos.at(trail.thumbnail ?? 0);
-        return [preferred, ...photos].find((item) => typeof item === "string" && item.length > 0 && !isVideoURL(item));
-    });
-    const thumbnail = $derived(photo ? getFileURL(trail, photo, "600x0") : "");
-    const mapCover = $derived(useMapCover(trail));
+    const cover = $derived(trailCover(trail));
     const reason = $derived(featured.reason?.[$locale?.startsWith("zh") ? "zh" : "en"]);
     const hasDistance = $derived(typeof trail.distance === "number" && Number.isFinite(trail.distance) && trail.distance > 0);
     const hasElevation = $derived(typeof trail.elevation_gain === "number" && Number.isFinite(trail.elevation_gain) && trail.elevation_gain >= 0);
@@ -27,39 +17,24 @@
 
 <a
     href={featured.href}
-    aria-labelledby={titleId}
+    aria-label={trail.name}
     class="featured-card group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-input-border bg-background text-content"
     data-testid="home-featured-card"
 >
-    <div class="relative {mapCover ? 'aspect-[3/4]' : 'aspect-[3/2]'} shrink-0 overflow-hidden bg-input-background">
-        {#if mapCover}
-            <RouteCover {trail} />
-        {:else if thumbnail && failedThumbnail !== thumbnail}
-            <img
-                class="h-full w-full object-cover"
-                src={thumbnail}
-                alt={$_("home-featured-photo", { values: { name: trail.name } })}
-                loading="lazy"
-                decoding="async"
-                width="600"
-                height="338"
-                onerror={() => { failedThumbnail = thumbnail; }}
-            />
-        {:else}
-            <img class="featured-fallback-light h-full w-full object-contain p-4" src={emptyStateTrailLight} alt="" loading="lazy" width="600" height="338" />
-            <img class="featured-fallback-dark h-full w-full object-contain p-4" src={emptyStateTrailDark} alt="" loading="lazy" width="600" height="338" />
-            <span class="absolute bottom-3 left-4 rounded bg-background px-2 py-1 text-sm">{$_("home-featured-no-cover")}</span>
-        {/if}
-    </div>
+    <CardCover {cover} titleAs="h3" action={$_("home-view-trail")} alt={$_("home-featured-photo", { values: { name: trail.name } })}>
+        {#snippet fallback()}
+            <div class="flex h-full flex-col items-center justify-center gap-2 pb-20 text-sm text-muted-foreground">
+                <img class="featured-fallback-light w-2/3" src={emptyStateTrailLight} alt="" loading="lazy" />
+                <img class="featured-fallback-dark w-2/3" src={emptyStateTrailDark} alt="" loading="lazy" />
+                <span>{$_("home-featured-no-cover")}</span>
+            </div>
+        {/snippet}
+    </CardCover>
     <div class="flex grow flex-col gap-3 p-4">
-        <h3 id={titleId} class="text-xl font-semibold wrap-anywhere">{trail.name}</h3>
-        {#if trail.location?.trim()}
-            <p class="text-sm wrap-anywhere">{trail.location}</p>
-        {/if}
         {#if reason?.trim()}
             <p class="featured-reason wrap-anywhere">{reason}</p>
         {/if}
-        {#if hasDistance || hasElevation}
+        {#if cover.kind === "photo" && (hasDistance || hasElevation)}
             <dl class="flex flex-wrap gap-x-6 gap-y-3">
                 {#if hasDistance}
                     <div>

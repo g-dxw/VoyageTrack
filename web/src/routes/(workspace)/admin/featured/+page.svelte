@@ -1,5 +1,6 @@
 <script lang="ts">
-    import Mountain from "@lucide/svelte/icons/mountain-snow";
+    import CardCover from "#lib/components/trail/cover/card_cover.svelte";
+    import { trailCover } from "#lib/components/trail/cover/card.ts";
     import { Button } from "#lib/components/ui/button/index.ts";
     import { Input } from "#lib/components/ui/input/index.ts";
     import { Label } from "#lib/components/ui/label/index.ts";
@@ -15,7 +16,6 @@
         type HomepageFeaturedEntry,
         type HomepageFeaturedSelection,
     } from "#lib/models/homepage_featured.ts";
-    import { getFileURL, isVideoURL } from "#lib/util/file_util.ts";
     import type { ListResult } from "pocketbase";
     import { onDestroy, untrack } from "svelte";
     import { _ } from "svelte-i18n";
@@ -58,7 +58,6 @@
     let requestedCandidatePage = $state(untrack(() => data.candidates.page));
     let searchQuery = $state("");
     let appliedQuery = $state("");
-    let failedCovers = $state<Record<string, boolean>>({});
     let requestNumber = 0;
     let candidateRequest: AbortController | undefined;
     let active = true;
@@ -68,17 +67,6 @@
         requestNumber++;
         candidateRequest?.abort();
     });
-
-    function coverFor(featured?: FeaturedTrail) {
-        if (!featured) return "";
-        const photos = featured.trail.photos ?? [];
-        const preferred = photos.at(featured.trail.thumbnail ?? 0);
-        const photo = [preferred, ...photos].find(
-            (value) => typeof value === "string" && value.length > 0 && !isVideoURL(value)
-        );
-        const source = photo ? getFileURL(featured.trail, photo, "600x0") : "";
-        return failedCovers[source] ? "" : source;
-    }
 
     function authorFor(featured: FeaturedTrail) {
         const author = featured.trail.expand?.author;
@@ -260,29 +248,6 @@
     }
 </script>
 
-{#snippet thumbnail(featured: FeaturedTrail | undefined)}
-    {@const photo = coverFor(featured)}
-    <div
-        class="flex h-20 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-input-background"
-    >
-        {#if photo && featured}
-            <img
-                src={photo}
-                alt={$_("home-featured-photo", { values: { name: featured.trail.name } })}
-                loading="lazy"
-                width="128"
-                height="96"
-                class="h-full w-full object-cover"
-                onerror={() => {
-                    failedCovers[photo] = true;
-                }}
-            />
-        {:else}
-            <Mountain class="size-8 text-muted-foreground" />
-        {/if}
-    </div>
-{/snippet}
-
 <svelte:head>
     <title>{$_("featured-admin-title")} | VoyageTrack</title>
     <meta name="robots" content="noindex, nofollow" />
@@ -354,7 +319,7 @@
                         {#each candidates.items as candidate (candidate.trail.id)}
                             <li class="space-y-3 rounded-lg border border-border p-3" data-testid="featured-candidate">
                                 <div class="flex min-w-0 items-start gap-3">
-                                    {@render thumbnail(candidate)}
+                                    <div class="w-20 shrink-0"><CardCover cover={trailCover(candidate.trail)} thumbnail /></div>
                                     <div class="min-w-0 space-y-1">
                                         <h3 class="font-semibold wrap-anywhere">{candidate.trail.name}</h3>
                                         <p class="text-muted-foreground text-sm wrap-anywhere">{authorFor(candidate)}</p>

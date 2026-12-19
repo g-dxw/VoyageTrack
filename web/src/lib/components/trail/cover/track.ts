@@ -5,6 +5,13 @@ import { parseGpxNumber } from "#lib/models/gpx/number.ts";
 import GpxMetricsComputation from "#lib/models/gpx/gpx-metrics-computation.ts";
 import { decodePolyline } from "#lib/util/polyline_util.ts";
 
+// Private uploads and drafts have measurements but are not published Trail records.
+export type CoverTrail = Pick<Trail,
+    "name" | "public" | "id" | "gpx" | "polyline" | "distance" | "elevation_gain" | "elevation_loss" |
+    "duration" | "moving_duration" | "difficulty" | "location" | "date" | "lat" | "lon" | "expand" |
+    "region_province" | "region_city" | "region_district" | "description"
+>;
+
 // All coordinates are WGS84. The fourth ordinate is cumulative distance (m), not a timestamp.
 export type Sample = [lon: number, lat: number, height: number | null, distance: number];
 export interface CoverTrack {
@@ -17,11 +24,14 @@ export interface CoverTrack {
 }
 
 /** Only system files are replaceable. In particular a user-provided SVG is a real photo. */
-export function useMapCover(trail: Trail, selected?: string): boolean {
-    if (selected || trail.public !== true || !(trail.gpx || trail.polyline || trail.expand?.gpx_data)) return false;
+export function hasDefaultArtwork(trail: Trail): boolean {
     const photos = trail.photos ?? [];
     return !photos.length || (photos.length === 1 &&
         /^wanderer_route_placeholder_(?:[a-zA-Z0-9]+\.svg|tb(?:v[23])?[0-9a-f]{16}_[a-zA-Z0-9]+\.png)$/.test(photos[0]));
+}
+
+export function useMapCover(trail: Trail, selected?: string): boolean {
+    return !selected && trail.public === true && !!(trail.gpx || trail.polyline || trail.expand?.gpx_data) && hasDefaultArtwork(trail);
 }
 
 function movingTimer(extensions: unknown): number | undefined {
@@ -99,7 +109,7 @@ export function readCoverTrack(xml: string, budget: number): CoverTrack | null {
 }
 
 /** Immediate route outline for the grid, also usable offline if the full track is unavailable. */
-export function outline(trail: Trail): CoverTrack | null {
+export function outline(trail: CoverTrail): CoverTrack | null {
     if (!trail.polyline) return null;
     const points = decodePolyline(trail.polyline, 5);
     if (points.length < 2 || points.some(([x, y]) => Math.abs(x) > 180 || Math.abs(y) > 85.051129)) return null;
@@ -111,7 +121,7 @@ export function outline(trail: Trail): CoverTrack | null {
     return { lines: [line], distance: 0, ascent: null, descent: null, meanElevation: null, moving: null };
 }
 
-export function coverMetrics(trail: Trail, track: CoverTrack | null) {
+export function coverMetrics(trail: CoverTrail, track: CoverTrack | null) {
     const km = (trail.distance || track?.distance || 0) / 1000;
     const ascent = trail.elevation_gain || track?.ascent;
     const seconds = trail.moving_duration || track?.moving;

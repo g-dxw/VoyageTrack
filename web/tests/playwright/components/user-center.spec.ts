@@ -105,7 +105,7 @@ for (const mobile of [false, true]) {
             if (!mobile) {
                 await page.getByRole("button", { name: "切换主题", exact: true }).click();
                 await expect(page.locator("html")).toHaveClass(/dark/);
-                const contrast = await cards.first().locator("h2 a").evaluate(element => {
+                const contrast = await cards.first().locator("a h2").evaluate(element => {
                     const rgb = (value: string) => (value.match(/[\d.]+/g) ?? []).map(Number);
                     const luminance = (values: number[]) => values.slice(0, 3).map(value => { const c = value / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }).reduce((sum, value, index) => sum + value * [.2126,.7152,.0722][index], 0);
                     const foreground = rgb(getComputedStyle(element).color);

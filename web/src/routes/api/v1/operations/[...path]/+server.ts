@@ -4,6 +4,7 @@ import type { RequestHandler } from "./$types";
 import { operationsHeaders, operationsPermissions } from "#lib/server/operations.ts";
 import { FileTooLargeError, fromFile } from "#lib/util/gpx_util.ts";
 import { withParseSlot } from "#lib/server/parse_slot.ts";
+import { coverProfile } from "#lib/server/cover_profile.ts";
 import { AssetMetadataSchema, DecisionSchema, SaveDraftSchema } from "#lib/models/operations.ts";
 import { z } from "zod";
 
@@ -21,13 +22,16 @@ const memberPaths: Record<string, RegExp> = {
 const validPath = /^(permissions|legacy-trails|drafts(?:\/[a-zA-Z0-9]{15}(?:\/(?:track|submit|assets(?:\/[a-zA-Z0-9]{15})?))?)?|reviews(?:\/[a-zA-Z0-9]{15}(?:\/(?:decision|track))?)?|published\/[a-zA-Z0-9]{15}|assets\/[a-zA-Z0-9]{15}\/[^/\\]+)$/;
 const handler: RequestHandler = async event => {
     try {
-        const path = event.params.path ?? "";
         const method = event.request.method;
+        // A cover is a projection of the same owner's file, not a public trail lookup.
+        const requested = event.params.path ?? "";
+        const cover = method === "GET" && /^(?:personal-tracks|drafts)\/[a-zA-Z0-9]{15}\/cover$/.test(requested);
+        const path = cover ? requested.replace(/\/cover$/, "/track") : requested;
         const personal = memberPaths[method]?.test(path);
         const personalUpload = method === "POST" && path === "personal-tracks";
         if (!personal && (!validPath.test(path) || path.split("/").some(part => part === "." || part === ".."))) error(404, "operations_not_found");
         const mutating = !["GET", "HEAD"].includes(method);
-        if ((personal || mutating) && (!event.locals.user?.id || !event.locals.pb.authStore.isValid || event.locals.pb.authStore.record?.id !== event.locals.user.id)) error(401, "operations_auth_required");
+        if ((personal || mutating || cover) && (!event.locals.user?.id || !event.locals.pb.authStore.isValid || event.locals.pb.authStore.record?.id !== event.locals.user.id)) error(401, "operations_auth_required");
         if (mutating) {
             const origin = event.request.headers.get("origin");
             const bearer = event.request.headers.has("authorization");
@@ -110,6 +114,7 @@ const handler: RequestHandler = async event => {
             try { const value: unknown = await response.json(); if (value && typeof value === "object" && "message" in value && typeof value.message === "string" && /^operations_[a-z_]+$/.test(value.message)) message = value.message; } catch { /* Stable public error only. */ }
             return json({ message }, { status: [400, 401, 403, 404, 409, 413, 415, 422].includes(response.status) ? response.status : 503, headers: operationsHeaders });
         }
+        if (cover) return json(await coverProfile(response, LIMIT), { headers: operationsHeaders });
         const output = new Headers(operationsHeaders);
         for (const key of ["content-type", "content-length", "content-disposition", "content-security-policy", "x-content-type-options"]) { const value = response.headers.get(key); if (value) output.set(key, value); }
         return new Response(response.body, { status: response.status, headers: output });

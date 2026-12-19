@@ -1,10 +1,8 @@
 <script lang="ts">
-    import emptyStateTrailDark from "#lib/assets/svgs/empty_states/empty_state_trail_dark.svg";
-    import emptyStateTrailLight from "#lib/assets/svgs/empty_states/empty_state_trail_light.svg";
+    import CardCover from "./cover/card_cover.svelte";
+    import { trailCover } from "./cover/card.ts";
     import type { Trail } from "#lib/models/trail.ts";
-    import { theme } from "#lib/stores/theme_store.ts";
     import { currentUser } from "#lib/stores/user_store.ts";
-    import { getFileURL, isVideoURL } from "#lib/util/file_util.ts";
     import {
         formatDistance,
         formatElevation,
@@ -39,18 +37,6 @@
         hovered = false,
     }: Props = $props();
 
-    let thumbnail = $derived(
-        trail.photos.length
-            ? getFileURL(
-                  trail,
-                  trail.photos.at(trail.thumbnail ?? 0) ?? trail.photos[0],
-                  "600x0",
-              )
-            : $theme === "light"
-              ? emptyStateTrailLight
-              : emptyStateTrailDark,
-    );
-
     let expandedTags = $state(false);
 
     function toggleExpandTags(e: MouseEvent) {
@@ -67,22 +53,8 @@
     class:hovered
     class:bg-secondary-hover={selected}
 >
-    <div class="shrink-0">
-        {#if isVideoURL(thumbnail)}
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video
-                class={`object-cover rounded-xl ${compact ? "h-16 w-16" : "h-28 w-28"}`}
-                autoplay
-                loop
-                src={thumbnail}
-            ></video>
-        {:else}
-            <img
-                class={`object-cover rounded-xl ${compact ? "h-16 w-16" : "h-28 w-28"}`}
-                src={thumbnail}
-                alt=""
-            />
-        {/if}
+    <div class="shrink-0 {compact ? 'w-12' : 'w-16 sm:w-24'}">
+        <CardCover cover={trailCover(trail, { allowVideo: true })} thumbnail />
     </div>
     <div class="min-w-0 basis-full relative">
         <div class="flex items-center justify-between">

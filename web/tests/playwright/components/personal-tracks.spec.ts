@@ -37,6 +37,11 @@ test("a member can upload, preview, download and delete a private track without 
         const owner = await fixtureUser(admin, users, "track");
         const other = await fixtureUser(admin, users, "other");
         await fixtureLogin(page, owner);
+        const leaked: string[] = [];
+        page.on("request", request => {
+            const url = new URL(request.url());
+            if (url.hostname === "tiles.openfreemap.org" || /\/geocoding\/reverse|\/trail\/[^/]+\/cover$|\/personal-tracks\/[^/]+\/track$/.test(url.pathname)) leaked.push(url.pathname);
+        });
         await page.goto(`/profile/@${owner.username}`);
         await page.getByRole("navigation", { name: "个人设置" }).getByRole("link", { name: "我的轨迹" }).click();
         const list = page.getByTestId("personal-tracks");
@@ -53,9 +58,14 @@ test("a member can upload, preview, download and delete a private track without 
         await expect(open).toBeEnabled();
         await page.reload();
         await expect(list).toContainText("2026-07-10");
+        const card = list.getByTestId("route-cover");
+        await expect(card.locator('[data-map-state="ready"] .outline-route path')).toBeVisible();
+        await expect(card.locator(".profile svg")).toBeVisible();
+        await expect(card.locator(".measurements dd")).toHaveCount(4);
+        expect(leaked).toEqual([]);
         expect(await downloadGPX(page, "我的山路.gpx")).toBe(gpx);
         const url = (await list.getByRole("link", { name: "GPX" }).getAttribute("href"))!;
-        await list.getByRole("button", { name: "预览" }).click();
+        await list.getByRole("button", { name: "我的山路" }).click();
         await expect(dialog.getByTestId("readonly-map-frame")).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
@@ -72,6 +82,7 @@ test("a member can upload, preview, download and delete a private track without 
         const headers = { Authorization: `Bearer ${other.token}`, Origin: baseURL };
         // The server refreshes the session cookie, so the two identities need separate cookie stores.
         expect((await other.native.get(baseURL + url, { headers })).status()).toBe(404);
+        expect((await other.native.get(baseURL + url.replace(/\/track$/, "/cover"), { headers })).status()).toBe(404);
         expect((await other.native.delete(baseURL + url.replace(/\/track$/, ""), { headers })).status()).toBe(404);
         expect((await (await other.native.get(baseURL + library, { headers })).json()).items).toEqual([]);
         expect((await page.request.post("/api/v1/operations/drafts", { headers: { Origin: baseURL }, data: {} })).status()).toBe(403);
@@ -160,7 +171,22 @@ test("operators can use the same link form to create an editable draft instead o
         expect(draft).toMatchObject({ name: "山路", status: "draft", track: { date: "2026-07-10" } });
         await expect(page).toHaveURL(`${baseURL}/operations/${draft.id}`);
         expect((await (await page.request.get(library)).json()).items).toEqual([]);
+        await page.goto("/operations");
+        const cover = page.getByTestId("operations-draft-list").getByTestId("trail-cover");
+        await expect(cover.locator('[data-map-state="ready"] .outline-route path')).toBeVisible();
+        await expect(cover.locator("h2")).toHaveText("山路");
+        await expect(cover.locator(".profile svg")).toBeVisible();
+        await expect(cover.locator("..")).toHaveAttribute("href", `/operations/${draft.id}`);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto("/operations?mode=media");
+        await expect(cover.locator("..")).toHaveAttribute("href", `/operations/${draft.id}/media`);
+        await expect(cover.locator('[data-map-state="ready"] .outline-route path')).toBeVisible();
+        const box = (await cover.boundingBox())!;
+        expect(box.width / box.height).toBeCloseTo(.75, 2);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     } finally {
+        // Do not remove the session while the reloaded workspace is still hydrating.
+        if (!page.isClosed()) await page.goto("about:blank");
         await fixtureCleanup(admin, users);
     }
 });
@@ -269,6 +295,7 @@ test("a member can request publication, revise a returned draft and reach the ap
         await history.click();
         await expect(history).toHaveAttribute("aria-pressed", "true");
         await expect(page).toHaveURL(`${baseURL}${home}?tab=history`);
+        await expect(page.locator('#trails').getByTestId('trail-cover').filter({ hasText: title }).locator('img')).toBeVisible();
         await page.getByRole("link", { name: "编辑轨迹", exact: true }).click();
         await expect(back).toHaveAttribute("href", `${home}?tab=history`);
         await expect(submit).toBeDisabled();
